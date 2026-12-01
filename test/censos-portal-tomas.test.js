@@ -7,7 +7,7 @@ import { findByChapa, specialties, validateSpecialtyCenso } from "../src/censo.j
 const expected = {
   mafis: ["especialidad", 84, [71434, 71622, 71340, 71542]],
   "apoyo-operacion": ["especialidad", 333, [71842, 72005, 71501, 72557]],
-  "trastainers-rtt": ["especialidad", 668, [71459, 71954, 72092, 72214]],
+  "trastainers-rtt": ["especialidad", 652, [71403, 72273, 72619, 71578]],
   container: ["especialidad", 412, [71787, 72086, 72116, 71914]],
   "pol-capataz": ["polivalencia", 44, [71003, 71434, 71434, 71434]],
   "pol-sobordista": ["polivalencia", 48, [71003, 71434, 71434, 71434]],

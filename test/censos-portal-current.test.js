@@ -5,17 +5,20 @@ import { findByChapa, getDoorState, getSpecialty, specialties, validateSpecialty
 
 const totals = {
   'conductor-1a': 609, 'conductor-2a': 533, clasificador: 203,
-  'trastainers-rtt': 668, 'pol-conductor-1a': 457, 'pol-conductor-2a': 489,
+  'trastainers-rtt': 652, 'pol-conductor-1a': 457, 'pol-conductor-2a': 489,
   'pol-especialista': 1340, 'pol-trincador': 599, 'pol-trinca-coches': 154,
   mafis: 84, 'apoyo-operacion': 333, container: 412,
   'pol-capataz': 44, 'pol-sobordista': 48, 'pol-elevadoras': 129
 };
 
 test('las capturas actuales contienen los quince censos completos sin credenciales', () => {
-  assert.deepEqual(new Set(capture.sourceUsers), new Set(['72683', '71206', '72509', '63178', '72710']));
-  assert.match(capture.capturedAt, /^2026-11-28T/);
+  assert.deepEqual(new Set(capture.sourceUsers), new Set(['72683', '71206', '72509', '63178', '72710', '72597']));
+  assert.match(capture.capturedAt, /^2026-12-01T/);
   for (const card of capture.cards) {
-    assert.match(card.capturedAt, /^conductor-/.test(card.id) || ['pol-trincador','pol-trinca-coches','pol-especialista'].includes(card.id) ? /^2026-11-28T/ : /^2026-10-22T/);
+    if (card.id === 'trastainers-rtt') {
+      assert.equal(card.capturedAt, capture.capturedAt);
+      assert.equal(card.sourceUser, '72597');
+    } else assert.match(card.capturedAt, /^conductor-/.test(card.id) || ['pol-trincador','pol-trinca-coches','pol-especialista'].includes(card.id) ? /^2026-11-28T/ : /^2026-10-22T/);
     if (/^conductor-/.test(card.id)) assert.equal(card.sourceUser, '72683');
     if (['pol-trincador','pol-trinca-coches','pol-especialista'].includes(card.id)) assert.equal(card.sourceUser, '72710');
     assert.ok(capture.sourceUsers.includes(card.sourceUser));
