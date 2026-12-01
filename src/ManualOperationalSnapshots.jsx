@@ -15,6 +15,19 @@ const formatDate = (value) => value
   ? new Date(value).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })
   : 'Sin actualizar';
 
+function primaryDoorDistance(door, compact = false) {
+  return doorDistanceLabel(door.distance, {
+    estimated: door.estimated,
+    compact,
+    showAtDoor: door.key !== 'LAB' || door.totalDistance === 0
+  });
+}
+
+function LaborableTotalDistance({ door }) {
+  if (door.key !== 'LAB') return null;
+  return <small>Distancia total: <b>{doorDistanceLabel(door.totalDistance, door)}</b></small>;
+}
+
 function DoorTable({ title, doors, tone }) {
   return <section className={`doors-table-section ${tone}`}>
     <h2>{title}</h2><div className="doors-table-wrap"><table className="doors-table">
@@ -22,7 +35,7 @@ function DoorTable({ title, doors, tone }) {
       <tbody>{doors.map((door) => <tr key={door.key} className={classifyDistance(door.distance)}>
         <td><strong>{door.label}</strong><small>{door.shift}</small></td>
         <td><span className={`door-badge ${tone}`}>{door.doorPosition || '-'}</span></td>
-        <td>{door.doorChapa || '-'}</td><td>{doorDistanceLabel(door.distance, door)}<small>{door.key === 'LAB' ? 'No contratados delante' : 'Distancia total'}</small>{door.estimated && door.distance != null && <small>Aproximada · siguiente chapa {door.referenceChapa}</small>}</td>
+        <td>{door.doorChapa || '-'}</td><td>{primaryDoorDistance(door)}<small>{door.key === 'LAB' ? 'No contratados delante' : 'Distancia total'}</small><LaborableTotalDistance door={door} />{door.estimated && door.totalDistance != null && <small>Aproximada · siguiente chapa {door.referenceChapa}</small>}</td>
       </tr>)}</tbody>
     </table></div>
   </section>;
@@ -30,12 +43,12 @@ function DoorTable({ title, doors, tone }) {
 
 export function DoorRings({ doors, user, total }) {
   return <section className="door-rings-grid" aria-label="Distancia visual a puertas">
-    {doors.map((door) => <article key={door.key} className={`door-ring-card ${classifyDistance(door.distance)}`} aria-label={`${door.label}, chapa ${door.doorChapa || door.raw}, ${doorDistanceLabel(door.distance, door)}`}>
+    {doors.map((door) => <article key={door.key} className={`door-ring-card ${classifyDistance(door.distance)}`} aria-label={`${door.label}, chapa ${door.doorChapa || door.raw}, ${primaryDoorDistance(door)}${door.key === 'LAB' ? `, no contratados delante. Distancia total: ${doorDistanceLabel(door.totalDistance, door)}` : ''}`}>
       <div className="mini-position-ring" style={{
         '--user-angle': `${user?.position && total ? user.position / total * 360 : 0}deg`,
         '--door-angle': `${door.doorPosition && total ? door.doorPosition / total * 360 : 0}deg`
-      }} aria-hidden="true"><span className="ring-dot user-dot" /><span className="ring-dot door-dot" /><strong className={door.distance === 0 && !door.estimated ? 'at-door-label' : ''}>{doorDistanceLabel(door.distance, { ...door, compact: true })}</strong></div>
-      <div><span>{door.dayType === 'festivo' ? 'Festiva' : 'Laborable'}</span><strong>{door.label}</strong><small>{door.doorChapa || door.raw || '-'}</small><small>{door.key === 'LAB' ? 'No contratados delante' : 'Distancia total'}</small>{door.estimated && door.distance != null && <small>Aproximada · siguiente chapa {door.referenceChapa}</small>}</div>
+      }} aria-hidden="true"><span className="ring-dot user-dot" /><span className="ring-dot door-dot" /><strong className={door.distance === 0 && door.totalDistance === 0 && !door.estimated ? 'at-door-label' : ''}>{primaryDoorDistance(door, true)}</strong></div>
+      <div><span>{door.dayType === 'festivo' ? 'Festiva' : 'Laborable'}</span><strong>{door.label}</strong><small>{door.doorChapa || door.raw || '-'}</small><small>{door.key === 'LAB' ? 'No contratados delante' : 'Distancia total'}</small><LaborableTotalDistance door={door} />{door.estimated && door.totalDistance != null && <small>Aproximada · siguiente chapa {door.referenceChapa}</small>}</div>
     </article>)}
   </section>;
 }

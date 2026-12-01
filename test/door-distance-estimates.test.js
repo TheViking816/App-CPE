@@ -35,6 +35,7 @@ test('una puerta ausente conserva distancia estimada, cuenta al siguiente y no i
 test('cero muestra Estás en puerta; una estimación nunca afirma una posición exacta', () => {
   assert.equal(doorDistanceLabel(0), 'Estás en puerta');
   assert.equal(doorDistanceLabel(0, { compact: true }), 'Estás en puerta');
+  assert.equal(doorDistanceLabel(0, { showAtDoor: false }), '0 posiciones');
   assert.equal(doorDistanceLabel(0, { estimated: true }), '≈0 posiciones');
   assert.equal(doorDistanceLabel(12, { compact: true, estimated: true }), '≈12');
   assert.equal(doorDistanceLabel(null), 'Sin dato');
