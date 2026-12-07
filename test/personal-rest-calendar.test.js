@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { personalRestMarks, personalVacationMarks } from '../src/personalRestCalendar.js';
+import { calendarDayMarks, personalRestMarks, personalVacationMarks } from '../src/personalRestCalendar.js';
 
 test('all group and weekly rests show DS regardless of origin', () => {
   assert.deepEqual(personalRestMarks('2026-10-09', 'A - N'), [{ type: 'rest-a', label: 'DS' }]);
@@ -38,4 +38,11 @@ test('VP appears in both calendars from the shared paid-day record', () => {
   const rows = [{ work_date: date, concept_type: 'VP' }];
   assert.deepEqual(personalRestMarks(date, 'A - N', [], rows), [{ type: 'paid-leave', label: 'VP' }]);
   assert.deepEqual(personalVacationMarks(date, rows), [{ type: 'paid-leave', label: 'VP' }]);
+});
+
+test('a blank portal day leaves a working holiday unmarked and preserves company closures', () => {
+  const officialDays = { '2026-12-08': '', '2026-12-25': '' };
+  assert.deepEqual(calendarDayMarks('2026-12-08', false, 'A-V', [], [], officialDays), []);
+  assert.deepEqual(calendarDayMarks('2026-12-25', false, 'A-V', [], [], officialDays), [{ type: 'holiday', label: 'FI' }]);
+  assert.deepEqual(calendarDayMarks('2026-12-08', false, 'A-V', [], [], { '2026-12-08': 'FH' }), [{ type: 'holiday', label: 'FH' }]);
 });

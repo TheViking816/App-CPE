@@ -33,5 +33,8 @@ export function calendarDayMarks(date, vacation, restGroup, overrides = [], paid
     VP: { type: 'paid-leave', label: 'VP' }, RS: { type: 'paid-leave', label: 'RS' }, MO: { type: 'paid-leave', label: 'MO' }
   })[officialDays[date]] : null;
   if (vacation) return ['vacation', 'training', 'paid-leave'].includes(official?.type) ? [official] : [];
-  return Object.hasOwn(officialDays, date) ? official ? [official] : [] : personalRestMarks(date, restGroup, overrides, paidDays);
+  if (official) return [official];
+  const companyMarks = personalRestMarks(date, restGroup, overrides, paidDays);
+  // A blank portal day supersedes group rest, but does not erase company closures.
+  return Object.hasOwn(officialDays, date) ? companyMarks.filter(mark => mark.type === 'holiday') : companyMarks;
 }
