@@ -988,14 +988,15 @@ function Salary({ session, onSession }) {
         <span>{label}</span>
       </button>)}
     </nav>
-    <RestCalendarNotice key={session.chapa} chapa={session.chapa} onOpenCalendar={() => navigate('descansos')} />
+    <PortalLinksNotice key={session.chapa} session={session}
+      linksAvailable={personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable} />
     {deleteAccountOpen && <DeleteAccountDialog session={session} onClose={() => setDeleteAccountOpen(false)} onDeleted={() => { localStorage.removeItem(SESSION_KEY); onSession(null); }} />}
   </main>;
 }
 
-function RestCalendarNotice({ chapa, onOpenCalendar }) {
+function PortalLinksNotice({ session, linksAvailable }) {
   const dialog = useRef(null);
-  const storageKey = `app-cpe:calendar-2027-seen:${chapa}`;
+  const storageKey = `app-cpe:portal-links-restored-seen:${session.chapa}`;
 
   useEffect(() => {
     try {
@@ -1003,23 +1004,26 @@ function RestCalendarNotice({ chapa, onOpenCalendar }) {
     } catch {
       // The notice can still be shown if storage is unavailable.
     }
-    if (!dialog.current.open) dialog.current.showModal();
-  }, [storageKey]);
-
-  function rememberNotice() {
+    const modal = dialog.current;
+    if (modal.open) return;
+    modal.showModal();
     try {
       localStorage.setItem(storageKey, '1');
     } catch {
       // The browser can still close the notice.
     }
-  }
+  }, [storageKey]);
 
-  return <dialog ref={dialog} className="rest-calendar-notice" aria-labelledby="rest-calendar-notice-title" aria-describedby="rest-calendar-notice-copy" onClose={rememberNotice}>
-    <h2 id="rest-calendar-notice-title">Ya está disponible el calendario 2027</h2>
-    <p id="rest-calendar-notice-copy">En Descansos puedes elegir cualquier mes de 2027 y consultar los días de descanso de tu grupo.</p>
-    <form method="dialog">
-      <button type="submit">Entendido</button>
-      <button type="submit" className="primary" onClick={onOpenCalendar}>Ver mis descansos</button>
+  const closeAfterSubmit = () => afterNativeSubmit(() => dialog.current?.close());
+
+  return <dialog ref={dialog} className="portal-links-notice" aria-labelledby="portal-links-notice-title">
+    <h2 id="portal-links-notice-title">Vuelven a estar disponibles los enlaces directos al portal</h2>
+    {linksAvailable && <div className="portal-links-notice-actions">
+      <PersonalPortalLinkForm token={session.token} section="jornales" label="Jornales y primas" onSubmit={closeAfterSubmit} />
+      <PersonalPortalLinkForm token={session.token} section="descansos" label="Descansos" onSubmit={closeAfterSubmit} />
+    </div>}
+    <form method="dialog" className="portal-links-notice-dismiss">
+      <button type="submit" className="primary" autoFocus>Entendido</button>
     </form>
   </dialog>;
 }
