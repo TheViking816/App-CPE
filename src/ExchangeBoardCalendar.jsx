@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { madridTodayKey } from "./exchangeDeadline.js";
 import { dateRangeKeys } from "./vacationExchange.js";
-import { availableRestMonths, companyRestYears, parseRestGroup } from "./companyRestCalendar.js";
+import { availableRestMonths, companyRestYears, parseRestGroup, portCalendarHoliday } from "./companyRestCalendar.js";
 import { calendarDayMarks } from "./personalRestCalendar.js";
 
 const LABELS = { swap: "Intercambio", give: "Cesión", want: "Busco descanso" };
@@ -82,7 +82,8 @@ export default function ExchangeBoardCalendar({ offers = [], selectedDate = "", 
     {!vacation && group && !restCalendarAvailable && <p className="exchange-rest-group-notice">El calendario laboral de este año aún no está disponible. Consulta tus descansos en el portal oficial.</p>}
     <div className="exchange-board-legend">{Object.entries(vacation ? { offered: "Ofrece vacaciones", wanted: "Busca vacaciones" } : LABELS).map(([kind, label]) => <span key={kind} className={`is-${kind}`}>{label}</span>)}{vacation && <><span className="is-personal-vacation">Mis vacaciones · VA</span><span className="is-personal-training">Mi formación · FM</span><span className="is-paid-leave">Permiso retribuido · VP</span></>}</div>
     {!vacation && <div className="exchange-rest-legend" aria-label="Colores del calendario personal">
-      <span className="is-rest-day">DS</span>{restCalendarAvailable && group && <span className="is-holiday">Festivo inhábil</span>}
+      <span className="is-rest-day">DS</span><span className="is-public-holiday">Festivo / domingo</span><span className="is-holiday">Festivo inhábil</span>
+      <span className="is-limited-activity">TL · Solo 02–08 y 20–02</span>
       <span className="is-chosen-holiday">FS</span><span className="is-training">FM</span><span className="is-vacation">VA</span><span className="is-paid-leave">VP</span>
     </div>}
     <div className={`exchange-board-months${vacation ? " is-single" : ""}`}>
@@ -95,17 +96,22 @@ export default function ExchangeBoardCalendar({ offers = [], selectedDate = "", 
             {Array.from({ length: firstWeekday }, (_, index) => <span className="blank" key={`blank-${index}`} />)}
             {Array.from({ length: count }, (_, index) => {
               const date = dayKey(year, month, index + 1);
-              const isHoliday = !vacation && (holidayDates.has(date) || new Date(year, month - 1, index + 1).getDay() === 0);
+              const holiday = vacation ? "" : portCalendarHoliday(date, holidayDates);
               const dayOffers = entries.get(date) || [];
               const marks = calendarDayMarks(date, vacation, group, overrides, paidDays, officialDays);
               const restType = marks[0]?.type || "";
+              const limitedActivity = holiday === "limited" && restType !== "holiday";
+              const sunday = !vacation && new Date(year, month - 1, index + 1).getDay() === 0;
+              const holidayLabel = restType === "holiday" ? "festivo inhábil"
+                : limitedActivity ? "actividad limitada a los turnos 02–08 y 20–02"
+                : holiday ? "festivo" : sunday ? "domingo" : "";
               const restLabel = marks.map((mark) => mark.label).join(" y ");
               const dayJornales = vacation ? [] : jornales[date] || [];
               return <button type="button" key={date} className={`${dayOffers.length ? "has-offers" : ""}${date === todayKey ? " is-today" : ""}${selectedDate === date ? " is-selected" : ""}${restType ? ` is-${restType}` : ""}`}
                 onClick={() => dayOffers.length || !onEditDate ? onSelectDate(date) : onEditDate(date)}
-                aria-label={`${index + 1} de ${monthName(year, month)}${date === todayKey ? ", hoy" : ""}${isHoliday ? ", festivo" : ""}${restLabel ? `, ${restLabel}` : ""}${dayJornales.length ? `, jornales ${dayJornales.join(' y ')}` : ""}: ${new Set(dayOffers.map((offer) => offer.id)).size} ofertas${onEditDate && !dayOffers.length ? ", editar día" : ""}`}>
-                <span className="exchange-day-heading"><span className={isHoliday ? "is-payroll-holiday" : undefined}>{index + 1}</span>{date === todayKey && <small>Hoy</small>}</span>
-                <span className="exchange-day-detail"><span className="rest-day-marks">{marks.map((mark) => <b key={mark.type} className={`is-${mark.type}`}>{mark.label}</b>)}</span>{dayJornales.length > 0 && <span className="exchange-day-jornales">{dayJornales.map((shift, shiftIndex) => <span key={`${shift}-${shiftIndex}`}>{shift.replace('-', '–')}</span>)}</span>}</span>
+                aria-label={`${index + 1} de ${monthName(year, month)}${date === todayKey ? ", hoy" : ""}${holidayLabel ? `, ${holidayLabel}` : ""}${restLabel ? `, ${restLabel}` : ""}${dayJornales.length ? `, jornales ${dayJornales.join(' y ')}` : ""}: ${new Set(dayOffers.map((offer) => offer.id)).size} ofertas${onEditDate && !dayOffers.length ? ", editar día" : ""}`}>
+                <span className="exchange-day-heading"><span className={holidayLabel ? "is-payroll-holiday" : undefined}>{index + 1}</span>{date === todayKey && <small>Hoy</small>}</span>
+                <span className="exchange-day-detail"><span className="rest-day-marks">{marks.map((mark) => <b key={mark.type} className={`is-${mark.type}`}>{mark.label}</b>)}{limitedActivity && <b className="is-limited-activity" aria-hidden="true">TL</b>}</span>{dayJornales.length > 0 && <span className="exchange-day-jornales">{dayJornales.map((shift, shiftIndex) => <span key={`${shift}-${shiftIndex}`}>{shift.replace('-', '–')}</span>)}</span>}</span>
                 <span className="offer-dots">{[...new Set(dayOffers.map((offer) => offer.kind))].map((kind) => <i key={kind} className={`is-${kind}`} />)}</span>
               </button>;
             })}

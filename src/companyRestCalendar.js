@@ -113,6 +113,22 @@ const COMPANY_REST_2027 = {
   }
 };
 
+// BOE-A-2026-21254 (Comunitat Valenciana) and the València city council's two local holidays.
+const VALENCIA_HOLIDAYS_2027 = new Set([
+  '2027-01-01', '2027-01-06', '2027-01-22', '2027-03-19', '2027-03-26', '2027-03-29',
+  '2027-04-05', '2027-05-01', '2027-10-09', '2027-10-12', '2027-11-01',
+  '2027-12-06', '2027-12-08', '2027-12-25'
+]);
+
+// Article 38 of the Port of Valencia stevedoring agreement (BOPV-2024/15329).
+const LIMITED_PORT_ACTIVITY = new Set(['2026-01-06', '2026-07-16', '2027-01-06', '2027-07-16']);
+
+export function portCalendarHoliday(date, payrollHolidays) {
+  if (LIMITED_PORT_ACTIVITY.has(date)) return 'limited';
+  const isPublicHoliday = date.startsWith('2027-') ? VALENCIA_HOLIDAYS_2027.has(date) : payrollHolidays.has(date);
+  return isPublicHoliday ? 'public' : '';
+}
+
 const COMPANY_REST_BY_YEAR = { 2026: COMPANY_REST_2026, 2027: COMPANY_REST_2027 };
 export const companyRestYears = Object.keys(COMPANY_REST_BY_YEAR).map(Number);
 

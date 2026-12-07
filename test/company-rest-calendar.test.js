@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { availableRestMonths, companyRestType, parseRestGroup } from '../src/companyRestCalendar.js';
+import { availableRestMonths, companyRestType, parseRestGroup, portCalendarHoliday } from '../src/companyRestCalendar.js';
 
 test('recognizes all six stored rest groups', () => {
   for (const letter of ['A', 'B', 'C']) {
@@ -46,4 +46,21 @@ test('shows the published 2027 dates for each group, including the year boundary
   for (const [group, month, day, type] of groupDates) {
     assert.equal(companyRestType(2027, month, day, group), type, `${group} ${month}/${day}`);
   }
+});
+
+test('2027 uses official public holidays and the port agreement for limited shifts', () => {
+  const historicalPayroll = new Set(['2026-12-08', '2027-06-24']);
+  for (const date of ['2027-01-06', '2027-07-16']) {
+    assert.equal(portCalendarHoliday(date, historicalPayroll), 'limited');
+    const [year, month, day] = date.split('-').map(Number);
+    assert.notEqual(companyRestType(year, month, day, 'A-V'), 'holiday');
+  }
+  for (const date of ['2027-01-22', '2027-03-26', '2027-03-29', '2027-04-05', '2027-10-09', '2027-10-12', '2027-11-01', '2027-12-06', '2027-12-08']) {
+    assert.equal(portCalendarHoliday(date, historicalPayroll), 'public');
+    const [year, month, day] = date.split('-').map(Number);
+    assert.notEqual(companyRestType(year, month, day, 'A-V'), 'holiday');
+  }
+  for (const [month, day] of [[1, 1], [3, 19], [5, 1], [12, 25]]) assert.equal(companyRestType(2027, month, day, 'A-V'), 'holiday');
+  assert.equal(portCalendarHoliday('2027-06-24', historicalPayroll), '');
+  assert.equal(portCalendarHoliday('2026-12-08', historicalPayroll), 'public');
 });

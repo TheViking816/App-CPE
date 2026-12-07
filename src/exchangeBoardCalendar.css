@@ -86,3 +86,6 @@
 .exchange-board-calendar p{margin:14px 0 0;color:#687b91;font-size:12px}
 .exchange-calendar-clear{margin-top:12px;border:0;background:none;color:#1769cf;font-weight:800}
 @media(max-width:600px){.exchange-board-calendar{padding:13px}.exchange-board-grid{gap:3px}.exchange-board-grid button,.exchange-board-grid .blank{min-height:51px;padding:4px}.exchange-board-calendar h3{font-size:18px}.rest-day-marks b{min-width:15px;min-height:14px;font-size:9px}.exchange-day-jornales{font-size:9px}}
+
+.exchange-rest-legend .is-public-holiday::before{background:#b91c1c}
+.exchange-rest-legend .is-limited-activity::before,.rest-day-marks b.is-limited-activity{background:#fee2e2;border-color:#fecaca;color:#991b1b}
