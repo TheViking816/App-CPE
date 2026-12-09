@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PasswordRecovery, RecoveryEmailSettings } from './PasswordRecovery.jsx';
-import { supabase, loginUser, updateUserPassword, updateUserProfile, refreshCurrentUser, getUserManualPremiums, setUserManualPremium, getUserRelayHours, setUserRelayHour, getUserRemateHours, loadPayrollConfig, updateUserIrpf, trackUsageEvent, trackPageVisit, getUsageMonitor, getUserNotifications, markUserNotificationsRead, canOpenNorayLinks } from './supabaseClient.js';
+import { supabase, loginUser, updateUserPassword, updateUserProfile, refreshCurrentUser, getUserManualPremiums, setUserManualPremium, getUserRelayHours, setUserRelayHour, getUserRemateHours, setUserRemateHours, loadPayrollConfig, updateUserIrpf, trackUsageEvent, trackPageVisit, getUsageMonitor, getUserNotifications, markUserNotificationsRead, canOpenNorayLinks } from './supabaseClient.js';
 import { touchDirectPresence } from './exchangeClient.js';
 import { EXCHANGE_PREVIEW_READ_ONLY } from './exchangePreview.js';
 import RestExchangePanel from './RestExchangePanel.jsx';
@@ -388,7 +388,7 @@ function JornalCard({ item, onOpen }) {
   </article>;
 }
 
-function JornalDetail({ item, receptionBusy, receptionError, onReceptionChange, busy, relayBusy, relayError, onRelayChange, onClose, onEdit, onRemove, onPremium, onEditPaid, onRemovePaid }) {
+function JornalDetail({ item, receptionBusy, receptionError, onReceptionChange, busy, relayBusy, relayError, onRelayChange, remateBusy, remateError, onRemateChange, onClose, onEdit, onRemove, onPremium, onEditPaid, onRemovePaid }) {
   useEffect(() => {
     const onKeyDown = (event) => { if (event.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKeyDown);
@@ -408,6 +408,22 @@ function JornalDetail({ item, receptionBusy, receptionError, onReceptionChange, 
     </fieldset>}
     {!paidDay && item.payroll.relayHourEligible && <label className={`manual-relay-hour${item.payroll.relayHourEnabled ? ' is-enabled' : ''}`}><input type="checkbox" checked={item.payroll.relayHourEnabled} disabled={busy || relayBusy} onChange={(event) => onRelayChange(item, event.target.checked)} /><span>Hora de relevo<small>{item.payroll.relayHourRateKey === 'FESTIVO' ? 'Festiva' : 'Laborable'} · +{formatEuro(item.payroll.relayHourRate)}</small></span></label>}
     {relayError && <p className="manual-relay-error" role="alert">{relayError}</p>}
+    {!paidDay && item.payroll.remateEligible && (
+      <fieldset className="manual-reception-choice manual-remate-choice" disabled={busy || remateBusy}>
+        <legend>Horas de remate</legend>
+        <small>Grupo {item.payroll.remateGroup} · {formatEuro(item.payroll.remateHourlyRate)} por hora</small>
+        <div>
+          {[0, 1, 2].map((hours) => (
+            <button type="button" key={hours} aria-pressed={item.payroll.remateHours === hours} onClick={() => onRemateChange(item, hours)}>
+              {hours === 0 ? 'Sin remate' : hours === 1 ? '1 hora' : '2 horas'}
+              <small>{formatEuro(item.payroll.remateHourlyRate * hours)}</small>
+            </button>
+          ))}
+        </div>
+        {remateBusy && <small role="status">Guardando…</small>}
+        {remateError && <p className="manual-relay-error" role="alert">{remateError}</p>}
+      </fieldset>
+    )}
     {!paidDay && (item.source === 'manual' ? item.manualPart : item.parte) && <p>Parte {item.source === 'manual' ? item.manualPart : item.parte}</p>}{item.notes && <p>{item.notes}</p>}
     <div className="manual-detail-actions">{item.source === 'manual' && <><button type="button" disabled={busy} onClick={() => action(onEdit)}>Editar jornal</button><button type="button" disabled={busy} onClick={() => action(onPremium)}>{item.payroll.primaPending ? 'Introducir prima' : 'Editar prima'}</button><button type="button" className="is-danger" disabled={busy} onClick={() => action(() => onRemove(item.id))}>Eliminar jornal</button></>}{item.source === 'historico' && <button type="button" disabled={busy} onClick={() => action(onPremium)}>{item.payroll.primaPending ? 'Introducir prima' : 'Editar prima'}</button>}{item.source === 'manual_paid_day' && <><button type="button" disabled={busy} onClick={() => action(onEditPaid)}>Editar día</button><button type="button" disabled={busy} onClick={() => action(() => onRemovePaid(item.id))}>Eliminar día</button></>}</div>
   </section></div>;
@@ -507,6 +523,8 @@ function Salary({ session, onSession }) {
   const [savingRelayHourKey, setSavingRelayHourKey] = useState('');
   const [relayHourError, setRelayHourError] = useState('');
   const [remateHours, setRemateHours] = useState({});
+  const [savingRemateKey, setSavingRemateKey] = useState('');
+  const [remateError, setRemateError] = useState(null);
   const [receptionChoices, setReceptionChoices] = useState({});
   const [receptionBusy, setReceptionBusy] = useState(false);
   const [receptionError, setReceptionError] = useState('');
@@ -921,6 +939,20 @@ function Salary({ session, onSession }) {
       setRelayHourError(reason.message || 'No se pudo guardar la hora de relevo.');
     } finally { setSavingRelayHourKey(''); }
   }
+  async function updateRemateHours(item, hours) {
+    const { remateKey, remateEligible, remateHours: currentHours } = item.payroll;
+    if (!remateKey || !remateEligible || savingRemateKey || currentHours === hours) return;
+    setSavingRemateKey(remateKey);
+    setRemateError(null);
+    try {
+      await setUserRemateHours({ token: session.token, jornalKey: remateKey, hours });
+      setRemateHours((current) => ({ ...current, [remateKey]: hours }));
+    } catch (reason) {
+      setRemateError({ key: remateKey, message: reason.message || 'No se pudieron guardar las horas de remate.' });
+    } finally {
+      setSavingRemateKey('');
+    }
+  }
   async function saveIrpf(event) {
     event.preventDefault(); setBusy(true); setError('');
     try { const result = await updateUserIrpf({ token: session.token, irpfRate: irpf }); const next = { ...session, ...result, irpfRate: irpf }; localStorage.setItem(SESSION_KEY, JSON.stringify(next)); onSession(next); setNotice('IRPF guardado.'); }
@@ -972,7 +1004,7 @@ function Salary({ session, onSession }) {
     {loading ? <section className="manual-panel"><p>Cargando tu historial…</p></section> : <ManualSalaryDashboard months={months} monthChoices={monthChoices} chosen={chosen} period={period} onPeriodChange={setPeriod} onMonthChange={setMonth} onRefresh={load} irpf={irpf} onIrpfChange={setIrpf} onIrpfSave={() => saveIrpf({ preventDefault() {} })} busy={busy} onImport={() => { setShowImport(true); setShowForm(false); setShowPaidForm(false); setError(''); setNotice(''); }} onAdd={() => { setForm(blank()); setShowForm(true); setShowImport(false); setShowPaidForm(false); setError(''); setNotice(''); }} onAddPaidDay={() => { setPaidForm({ id: null, work_date: today(), concept_type: 'VA' }); setShowPaidForm(true); setShowImport(false); setShowForm(false); setError(''); setNotice(''); }} portalAction={(personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable) && <div className="personal-portal-actions">{personalLinkAvailable && !contractingEnabled && <PersonalPortalLinkForm token={session.token} section="donde-voy" label="Mi contratación" />}{(personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable) && <PersonalPortalLinkForm token={session.token} section="jornales" label="Jornales y primas" />}{(personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable) && <PersonalPortalLinkForm token={session.token} section="situacion-trabajador" label="Jornada flexible" />}{doblesLinkAvailable && <PersonalPortalLinkForm token={session.token} section="dobles" label="Solicitar dobles y HS" />}</div>}>
       {selected.items.some((item) => item.payroll.receptionPending) && <p className="manual-reception-notice" role="status">Total provisional: abre los jornales señalados e indica si hay recepción y entrega.</p>}
       {!selected.items.length ? <div className="empty"><strong>No hay jornales en este periodo.</strong><p>Elige otra quincena o un mes del historial.</p></div> : <div className="portal-jornales-list">{selected.items.map((item, index) => <JornalCard key={`${item.source}-${item.id || item.payroll.manualPremiumKey || item.payroll.date}-${index}`} item={item} onOpen={setSelectedDetail} />)}</div>}
-    </ManualSalaryDashboard>}{selectedDetailItem && <JornalDetail item={selectedDetailItem} receptionBusy={receptionBusy} receptionError={receptionError} onReceptionChange={updateReception} busy={busy} relayBusy={Boolean(savingRelayHourKey)} relayError={relayHourError} onRelayChange={toggleRelayHour} onClose={() => { setSelectedDetail(null); setRelayHourError(''); setReceptionError(''); }} onEdit={edit} onRemove={remove} onPremium={editPremium} onEditPaid={editPaidDay} onRemovePaid={removePaidDay} />}{premiumEditor && <QuickPremiumModal value={premiumEditor.value} onChange={(value) => setPremiumEditor((current) => ({ ...current, value }))} onClose={() => setPremiumEditor(null)} onSave={savePremium} busy={busy} error={premiumError} />}</>}</div>
+    </ManualSalaryDashboard>}{selectedDetailItem && <JornalDetail item={selectedDetailItem} receptionBusy={receptionBusy} receptionError={receptionError} onReceptionChange={updateReception} busy={busy} relayBusy={Boolean(savingRelayHourKey)} relayError={relayHourError} onRelayChange={toggleRelayHour} remateBusy={Boolean(savingRemateKey)} remateError={remateError?.key === selectedDetailItem.payroll.remateKey ? remateError?.message : ''} onRemateChange={updateRemateHours} onClose={() => { setSelectedDetail(null); setRelayHourError(''); setRemateError(null); setReceptionError(''); }} onEdit={edit} onRemove={remove} onPremium={editPremium} onEditPaid={editPaidDay} onRemovePaid={removePaidDay} />}{premiumEditor && <QuickPremiumModal value={premiumEditor.value} onChange={(value) => setPremiumEditor((current) => ({ ...current, value }))} onClose={() => setPremiumEditor(null)} onSave={savePremium} busy={busy} error={premiumError} />}</>}</div>
     <nav className="visual-bottom-nav" aria-label="Secciones de la app">
       {[
         ...(contractingEnabled ? [['contratacion', 'Inicio', House]] : []),

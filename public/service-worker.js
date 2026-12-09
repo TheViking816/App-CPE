@@ -1,4 +1,4 @@
-self.__APP_CPE_SW_VERSION__ = "20261206-personal-links-75";
+self.__APP_CPE_SW_VERSION__ = "20261209-remate-76";
 
 const ACTIVITY_TAG = "app-cpe-activity";
 const ACTIVITY_BUNDLE_WINDOW_MS = 90_000;
