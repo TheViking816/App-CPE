@@ -12,8 +12,8 @@ const expected = {
   "pol-capataz": ["polivalencia", 44, [71003, 71434, 71434, 71434]],
   "pol-sobordista": ["polivalencia", 48, [71003, 71434, 71434, 71434]],
   "pol-elevadoras": ["polivalencia", 129, [71358, 71767, 71481, 71490]],
-  "pol-trincador": ["polivalencia", 599, [72118, 71757, 72584, 72006]],
-  "pol-especialista": ["polivalencia", 1342, [72255, 72754, 72309, 71200]],
+  "pol-trincador": ["polivalencia", 596, [71038, 71928, 71259, 72580]],
+  "pol-especialista": ["polivalencia", 1336, [72161, 71197, 63099, 24053]],
   "pol-conductor-2a": ["polivalencia", 489, [71434, 63291, 71135, 63301]]
 };
 
