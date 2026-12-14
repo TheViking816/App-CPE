@@ -1021,22 +1021,34 @@ function Salary({ session, onSession }) {
         <span>{label}</span>
       </button>)}
     </nav>
-    <PortalLinksNotice key={session.chapa} session={session}
+    <EntryNotice key={session.chapa} session={session} onOpenSalary={() => {
+      const now = new Date();
+      const month = now.getMonth() + 1;
+      const year = now.getFullYear() - (month < 6 ? 1 : 0);
+      setMonth(`${year}-${month >= 6 && month < 12 ? '06' : '12'}`);
+      setPeriod('first');
+      navigate('sueldometro');
+    }}
       linksAvailable={personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable} />
     {deleteAccountOpen && <DeleteAccountDialog session={session} onClose={() => setDeleteAccountOpen(false)} onDeleted={() => { localStorage.removeItem(SESSION_KEY); onSession(null); }} />}
   </main>;
 }
 
-function PortalLinksNotice({ session, linksAvailable }) {
+function EntryNotice({ session, linksAvailable, onOpenSalary }) {
   const dialog = useRef(null);
-  const storageKey = `app-cpe:portal-links-restored-seen:${session.chapa}`;
+  const extraPayKey = `app-cpe:extra-pay-seen:${session.chapa}`;
+  const linksKey = `app-cpe:portal-links-restored-seen:${session.chapa}`;
+  // Show at most one announcement per visit, newest first.
+  const [storageKey] = useState(() => {
+    try {
+      return [extraPayKey, linksKey].find(key => !localStorage.getItem(key));
+    } catch {
+      return extraPayKey;
+    }
+  });
 
   useEffect(() => {
-    try {
-      if (localStorage.getItem(storageKey)) return;
-    } catch {
-      // The notice can still be shown if storage is unavailable.
-    }
+    if (!storageKey) return;
     const modal = dialog.current;
     if (modal.open) return;
     modal.showModal();
@@ -1046,6 +1058,23 @@ function PortalLinksNotice({ session, linksAvailable }) {
       // The browser can still close the notice.
     }
   }, [storageKey]);
+
+  if (!storageKey) return null;
+  if (storageKey === extraPayKey) {
+    return <dialog ref={dialog} className="portal-links-notice extra-pay-notice" aria-labelledby="extra-pay-title" aria-describedby="extra-pay-description">
+      <h2 id="extra-pay-title">Ya puedes ver tus pagas extra en el Sueldómetro</h2>
+      <p id="extra-pay-description">Las encontrarás en la primera quincena de junio y de diciembre. El neto se calcula con el IRPF que tienes guardado.</p>
+      <form method="dialog">
+        <a href="#/sueldometro" onClick={event => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          dialog.current.close();
+          onOpenSalary();
+        }}>Ir al Sueldómetro</a>
+        <button type="submit">Cerrar</button>
+      </form>
+    </dialog>;
+  }
 
   const closeAfterSubmit = () => afterNativeSubmit(() => dialog.current?.close());
 
