@@ -5,7 +5,7 @@ export function closedMonthlyAverage(entries, year, now = new Date()) {
   const currentYear = Number(parts.find((part) => part.type === 'year').value);
   const currentMonth = Number(parts.find((part) => part.type === 'month').value);
   const closed = entries.filter((entry) =>
-    (entry.count > 0 || entry.vacationDays > 0 || entry.trainingDays > 0) &&
+    (entry.count > 0 || entry.vacationDays > 0 || entry.trainingDays > 0 || entry.extraPay > 0) &&
     (year < currentYear || (year === currentYear && entry.number < currentMonth))
   );
   const months = closed.length;

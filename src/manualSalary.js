@@ -7,14 +7,31 @@ const monthName = (year, month) => new Intl.DateTimeFormat('es-ES', { month: 'lo
 const money = (value) => Number(Number(value || 0).toFixed(2));
 const monthNumbers = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [monthName(2026, index + 1).split(' ')[0], index + 1]));
 
-export function salaryPeriod(items = [], period = 'month') {
+// Las extras se calculan al mostrar el historial, sin crear jornales ni registros personales.
+const EXTRA_PAY_GROSS = 2762.15;
+
+export function withExtraPay(months, selectedMonthKey) {
+  const byKey = new Map(months.map(month => [month.key, month]));
+  const years = new Set([selectedMonthKey, ...byKey.keys()].map(key => key.slice(0, 4)));
+  for (const year of years) {
+    for (const number of [6, 12]) {
+      const key = `${year}-${pad(number)}`;
+      const month = byKey.get(key) || { key, label: monthName(Number(year), number), items: [], premiums: 0 };
+      const total = money((month.total || 0) - (month.extraPay || 0) + EXTRA_PAY_GROSS);
+      byKey.set(key, { ...month, extraPay: EXTRA_PAY_GROSS, total });
+    }
+  }
+  return [...byKey.values()].sort((a, b) => b.key.localeCompare(a.key));
+}
+
+export function salaryPeriod(items = [], period = 'month', extraPay = 0) {
   const filtered = period === 'month' ? items : items.filter((item) => {
     const day = Number(item.payroll?.date?.slice(-2));
     return period === 'first' ? day <= 15 : day > 15;
   });
   return {
     items: filtered,
-    total: money(filtered.reduce((sum, item) => sum + Number(item.payroll?.total || 0), 0)),
+    total: money(filtered.reduce((sum, item) => sum + Number(item.payroll?.total || 0), period === 'second' ? 0 : extraPay)),
     premiums: money(filtered.reduce((sum, item) => sum + Number(item.payroll?.prima || 0), 0))
   };
 }
