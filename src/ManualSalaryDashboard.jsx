@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarRange, ChevronDown, Pencil, Percent, ReceiptText, RefreshCw, Save, WalletCards } from 'lucide-react';
-import { EXTRA_PAY_GROSS, parseExtraPayCents, salaryPeriod } from './manualSalary.js';
+import { EXTRA_PAY_GROSS, parseExtraPayCents, parseExtraPayRate, salaryAmounts, salaryPeriod } from './manualSalary.js';
 import { formatEuro } from './payroll.js';
 import { closedMonthlyAverage } from './closedMonthlyAverage.js';
 
@@ -13,10 +13,14 @@ const shortMonthLabel = (item) => {
   return month >= 1 && month <= 12 && year ? `${titleCase(shortMonths[month - 1].toLocaleLowerCase('es-ES'))} ${year}` : titleCase(item.label);
 };
 
-function ExtraPayEditor({ month, onSave, onClose }) {
+function ExtraPayEditor({ month, irpf, onSave, onClose }) {
   const dialog = useRef(null);
   const decimal = amount => amount.toFixed(2).replace('.', ',');
   const [gross, setGross] = useState(() => decimal(month.extraPay));
+  const [rateInput, setRateInput] = useState(() => month.extraIrpf == null ? '' : decimal(month.extraIrpf));
+  const rate = parseExtraPayRate(rateInput);
+  const cents = parseExtraPayCents(gross);
+  const preview = cents !== null && !Number.isNaN(rate) ? salaryAmounts(cents / 100, rate ?? irpf) : null;
   const [included, setIncluded] = useState(month.includeExtraPay);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -28,12 +32,12 @@ function ExtraPayEditor({ month, onSave, onClose }) {
 
   async function submit(event) {
     event.preventDefault();
-    const cents = parseExtraPayCents(gross);
+    if (Number.isNaN(rate)) return setError('Introduce un IRPF entre 0 y 100 con un máximo de dos decimales.');
     if (cents === null) return setError('Introduce un importe válido con un máximo de dos decimales.');
     setSaving(true);
     setError('');
     try {
-      await onSave(month.key, cents, included);
+      await onSave(month.key, cents, included, rate);
       onClose();
     } catch {
       setError('No se pudo guardar la paga. Vuelve a intentarlo.');
@@ -52,6 +56,15 @@ function ExtraPayEditor({ month, onSave, onClose }) {
         <button type="button" className="restore-extra" onClick={() => setGross(decimal(EXTRA_PAY_GROSS))}>
           Usar importe de tabla · {formatEuro(EXTRA_PAY_GROSS)}
         </button>
+        <label>IRPF solo de esta paga (%)
+          <input inputMode="decimal" value={rateInput} placeholder={`General · ${decimal(irpf)} %`}
+            onChange={event => setRateInput(event.target.value)} />
+        </label>
+        <p>Déjalo vacío para usar el IRPF general ({decimal(irpf)} %).</p>
+        {preview && <output className="extra-tax-preview">
+          <span>Retención <strong>{formatEuro(preview.withholding)}</strong></span>
+          <span>Neto de la paga <strong>{formatEuro(preview.net)}</strong></span>
+        </output>}
         <label className="extra-toggle">
           <input type="checkbox" checked={included} onChange={event => setIncluded(event.target.checked)} />
           Incluir en la 1ª quincena
@@ -74,7 +87,7 @@ export function ManualSalaryDashboard({ onSaveExtraPay, months, monthChoices, ch
     const byMonth = new Map(months.filter((item) => Number(item.key.slice(0, 4)) === year).map((item) => [Number(item.key.slice(5, 7)), item]));
     const entries = Array.from({ length: 12 }, (_, index) => {
       const item = byMonth.get(index + 1);
-      return { number: index + 1, count: item?.items?.filter((row) => !row.isVacation && !row.isTraining && !row.isPaidLeave && !row.isUnionLeave && !row.isMonitorDay).length || 0, vacationDays: item?.items?.filter((row) => row.isVacation).length || 0, trainingDays: item?.items?.filter((row) => row.isTraining).length || 0, paidLeaveDays: item?.items?.filter((row) => row.isPaidLeave).length || 0, unionDays: item?.items?.filter((row) => row.isUnionLeave).length || 0, monitorDays: item?.items?.filter((row) => row.isMonitorDay).length || 0, extraPay: item?.extraPay || 0, gross: item?.total || 0 };
+      return { number: index + 1, count: item?.items?.filter((row) => !row.isVacation && !row.isTraining && !row.isPaidLeave && !row.isUnionLeave && !row.isMonitorDay).length || 0, vacationDays: item?.items?.filter((row) => row.isVacation).length || 0, trainingDays: item?.items?.filter((row) => row.isTraining).length || 0, paidLeaveDays: item?.items?.filter((row) => row.isPaidLeave).length || 0, unionDays: item?.items?.filter((row) => row.isUnionLeave).length || 0, monitorDays: item?.items?.filter((row) => row.isMonitorDay).length || 0, extraPay: item?.extraPay || 0, extraIrpf: item?.extraIrpf, gross: item?.total || 0 };
     });
     return {
       entries,
@@ -97,8 +110,12 @@ export function ManualSalaryDashboard({ onSaveExtraPay, months, monthChoices, ch
   const selectedUnionDays = selected.items.filter((item) => item.isUnionLeave).length;
   const selectedMonitorDays = selected.items.filter((item) => item.isMonitorDay).length;
   const selectedCountLabel = `${selectedWorkDays} ${selectedWorkDays === 1 ? 'jornal' : 'jornales'}${selectedVacationDays ? ` + ${selectedVacationDays} VA` : ''}${selectedTrainingDays ? ` + ${selectedTrainingDays} FM` : ''}${selectedPaidLeaveDays ? ` + ${selectedPaidLeaveDays} VP` : ''}${selectedUnionDays ? ` + ${selectedUnionDays} RS` : ''}${selectedMonitorDays ? ` + ${selectedMonitorDays} MO` : ''}`;
-  const withholding = selected.total * irpf / 100;
-  const net = selected.total - withholding;
+  const { withholding, net } = salaryAmounts(selected.total, irpf, [
+    { extraPay: selected.extraPay, extraIrpf: chosen.extraIrpf }
+  ]);
+  const extraRate = chosen.extraIrpf ?? irpf;
+  const extraNet = salaryAmounts(chosen.extraPay ?? 0, extraRate).net;
+  const annualNet = salaryAmounts(annual.total, irpf, annual.entries).net;
   const maxCount = Math.max(1, ...annual.entries.map((entry) => entry.count));
 
   return <>
@@ -107,20 +124,21 @@ export function ManualSalaryDashboard({ onSaveExtraPay, months, monthChoices, ch
     <section className="visual-salary-card" aria-label="Extracto salarial">
       <div className="visual-salary-hero">
         <div className="visual-hero-heading"><div className="visual-hero-title"><span className="visual-hero-icon"><WalletCards size={25} /></span><div><small>Extracto salarial</small><strong>{titleCase(chosen?.label || new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(new Date()))}</strong></div></div><span className="visual-period-label">{periodNames[period]}</span></div>
-        <div className="visual-hero-main"><div><span>Neto estimado</span><strong>{formatEuro(net)}</strong><small>{selectedCountLabel} · IRPF {irpf}%</small></div><div className="visual-irpf-ring" style={{ '--salary-progress': `${Math.max(0, Math.min(100, 100 - irpf)) * 3.6}deg` }}><span>{irpf}%</span><small>IRPF</small></div></div>
+        <div className="visual-hero-main"><div><span>Neto estimado</span><strong>{formatEuro(net)}</strong><small>{selectedCountLabel} · IRPF general {irpf}%</small></div><div className="visual-irpf-ring" style={{ '--salary-progress': `${Math.max(0, Math.min(100, 100 - irpf)) * 3.6}deg` }}><span>{irpf}%</span><small>General</small></div></div>
         <div className="visual-hero-metrics"><div><span><ReceiptText size={17} /> Bruto</span><strong>{formatEuro(selected.total)}</strong></div><div><span><Percent size={17} /> Retención</span><strong>-{formatEuro(withholding)}</strong></div></div>
       </div>
       <div className="visual-period-tabs" role="group" aria-label="Ver salario por periodo">{[['first', first.total], ['second', second.total], ['month', chosen.total]].map(([key, amount]) => <button key={key} className={period === key ? 'is-active' : ''} type="button" aria-pressed={period === key} onClick={() => onPeriodChange(key)}><span>{periodNames[key]}</span><strong>{formatEuro(amount)}</strong></button>)}</div>
       {chosen?.extraPay != null && period !== 'second' && (
         <button type="button" className="visual-extra-pay" onClick={() => setEditingExtra(true)}>
           <span><strong>Paga extra de {chosen.key.endsWith('-06') ? 'junio' : 'diciembre'}</strong>
-            <small>{chosen.includeExtraPay ? 'Incluida en la 1ª quincena' : 'Fuera de la quincena · Incluida en el mes'}</small></span>
+            <small>{chosen.includeExtraPay ? 'Incluida en la 1ª quincena' : 'Fuera de la quincena · Incluida en el mes'}</small>
+            <small>IRPF {String(extraRate).replace('.', ',')} % · Neto {formatEuro(extraNet)}</small></span>
           <strong>{formatEuro(chosen.extraPay)} <Pencil size={15} aria-label="Editar" /></strong>
         </button>
       )}
-      {editingExtra && <ExtraPayEditor month={chosen} onSave={onSaveExtraPay} onClose={() => setEditingExtra(false)} />}
+      {editingExtra && <ExtraPayEditor irpf={irpf} month={chosen} onSave={onSaveExtraPay} onClose={() => setEditingExtra(false)} />}
       <section className={`visual-annual${annualExpanded ? ' is-open' : ''}`}><button className="visual-accordion-button" type="button" onClick={() => setAnnualExpanded((value) => !value)} aria-expanded={annualExpanded}><span className="visual-annual-title"><CalendarRange size={25} /><span><small>Resumen anual</small><strong>{year}</strong></span></span><span className="visual-annual-total"><strong>{annual.count} {annual.count === 1 ? 'jornal' : 'jornales'}{annual.vacationDays ? ` + ${annual.vacationDays} VA` : ''}{annual.trainingDays ? ` + ${annual.trainingDays} FM` : ''}{annual.paidLeaveDays ? ` + ${annual.paidLeaveDays} VP` : ''}{annual.unionDays ? ` + ${annual.unionDays} RS` : ''}{annual.monitorDays ? ` + ${annual.monitorDays} MO` : ''}</strong><small>{formatEuro(annual.total)} bruto</small></span><ChevronDown size={21} /></button>
-        {annualExpanded && <div className="visual-annual-content"><div className="visual-annual-kpis"><div><span>Número de jornales</span><strong>{annual.count}</strong></div>{annual.vacationDays > 0 && <div><span>Días de vacaciones</span><strong>{annual.vacationDays}</strong></div>}{annual.trainingDays > 0 && <div><span>Días de formación</span><strong>{annual.trainingDays}</strong></div>}{annual.paidLeaveDays > 0 && <div><span>Días de permiso retribuido</span><strong>{annual.paidLeaveDays}</strong></div>}{annual.unionDays > 0 && <div><span>Días de representación sindical</span><strong>{annual.unionDays}</strong></div>}{annual.monitorDays > 0 && <div><span>Días de monitor</span><strong>{annual.monitorDays}</strong></div>}<div><span>Pagas extras incluidas</span><strong>{formatEuro(annual.extras)}</strong></div><div><span>Bruto anual</span><strong>{formatEuro(annual.total)}</strong></div><div><span>Media mensual</span><strong>{formatEuro(annual.monthlyAverage.amount)}</strong><small>{annual.monthlyAverage.months ? `Media de ${annual.monthlyAverage.months} ${annual.monthlyAverage.months === 1 ? 'mes cerrado' : 'meses cerrados'}` : 'Sin meses cerrados con ingresos'}</small></div><div><span>Neto anual</span><strong>{formatEuro(annual.total * (1 - irpf / 100))}</strong></div></div><div className="visual-annual-chart" aria-label="Jornales por mes">{annual.entries.map((entry) => <button key={entry.number} type="button" onClick={() => onMonthChange(`${year}-${String(entry.number).padStart(2, '0')}`)} title={`${shortMonths[entry.number - 1]}: ${entry.count} jornales`} aria-label={`Ver ${shortMonths[entry.number - 1]}, ${entry.count} jornales`}><span>{entry.count || ''}</span><i style={{ height: `${Math.max(entry.count ? 12 : 2, entry.count / maxCount * 72)}px` }} /><small>{shortMonths[entry.number - 1]}</small></button>)}</div></div>}
+        {annualExpanded && <div className="visual-annual-content"><div className="visual-annual-kpis"><div><span>Número de jornales</span><strong>{annual.count}</strong></div>{annual.vacationDays > 0 && <div><span>Días de vacaciones</span><strong>{annual.vacationDays}</strong></div>}{annual.trainingDays > 0 && <div><span>Días de formación</span><strong>{annual.trainingDays}</strong></div>}{annual.paidLeaveDays > 0 && <div><span>Días de permiso retribuido</span><strong>{annual.paidLeaveDays}</strong></div>}{annual.unionDays > 0 && <div><span>Días de representación sindical</span><strong>{annual.unionDays}</strong></div>}{annual.monitorDays > 0 && <div><span>Días de monitor</span><strong>{annual.monitorDays}</strong></div>}<div><span>Pagas extras incluidas</span><strong>{formatEuro(annual.extras)}</strong></div><div><span>Bruto anual</span><strong>{formatEuro(annual.total)}</strong></div><div><span>Media mensual</span><strong>{formatEuro(annual.monthlyAverage.amount)}</strong><small>{annual.monthlyAverage.months ? `Media de ${annual.monthlyAverage.months} ${annual.monthlyAverage.months === 1 ? 'mes cerrado' : 'meses cerrados'}` : 'Sin meses cerrados con ingresos'}</small></div><div><span>Neto anual</span><strong>{formatEuro(annualNet)}</strong></div></div><div className="visual-annual-chart" aria-label="Jornales por mes">{annual.entries.map((entry) => <button key={entry.number} type="button" onClick={() => onMonthChange(`${year}-${String(entry.number).padStart(2, '0')}`)} title={`${shortMonths[entry.number - 1]}: ${entry.count} jornales`} aria-label={`Ver ${shortMonths[entry.number - 1]}, ${entry.count} jornales`}><span>{entry.count || ''}</span><i style={{ height: `${Math.max(entry.count ? 12 : 2, entry.count / maxCount * 72)}px` }} /><small>{shortMonths[entry.number - 1]}</small></button>)}</div></div>}
       </section>
       <section className="visual-irpf"><strong>Ajuste de IRPF</strong><span><input aria-label="Porcentaje de IRPF" type="number" min="0" max="60" step="0.01" value={irpf} onChange={(event) => onIrpfChange(Number(event.target.value))} /><b>%</b></span><button type="button" onClick={onIrpfSave} disabled={busy} aria-label="Guardar IRPF"><Save size={18} /></button></section>
       <section className="visual-journals"><button className="visual-journal-heading" type="button" onClick={() => setJornalesExpanded((value) => !value)} aria-expanded={jornalesExpanded}><span><ReceiptText size={20} /> Desglose de jornales</span><small>{selectedCountLabel} <ChevronDown size={18} /></small></button>{jornalesExpanded && <div className="visual-journal-content">{children}</div>}</section>

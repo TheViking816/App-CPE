@@ -18,6 +18,29 @@ export function parseExtraPayCents(input) {
   return cents <= 2147483647 ? cents : null;
 }
 
+export function parseExtraPayRate(input) {
+  const value = input.trim();
+  if (!value) return null;
+  if (!/^\d{1,3}(?:[.,]\d{1,2})?$/.test(value)) return NaN;
+  const rate = Number(value.replace(',', '.'));
+  return rate <= 100 ? rate : NaN;
+}
+
+// Redondear la retención de cada paga por separado, como en su recibo.
+export function salaryAmounts(gross, profileRate, extras = []) {
+  const grossCents = Math.round(gross * 100);
+  const tax = (cents, rate) => Math.round(cents * Math.round(rate * 100) / 10000);
+  let regular = grossCents;
+  let retained = 0;
+  for (const { extraPay, extraIrpf } of extras) {
+    const cents = Math.round((extraPay ?? 0) * 100);
+    regular -= cents;
+    retained += tax(cents, extraIrpf ?? profileRate);
+  }
+  retained += tax(regular, profileRate);
+  return { withholding: retained / 100, net: (grossCents - retained) / 100 };
+}
+
 export function withExtraPay(months, selectedMonthKey, preferences = {}) {
   const byKey = new Map(months.map(month => [month.key, month]));
   const years = new Set([selectedMonthKey, ...byKey.keys(), ...Object.keys(preferences)].map(key => key.slice(0, 4)));
@@ -29,7 +52,7 @@ export function withExtraPay(months, selectedMonthKey, preferences = {}) {
       const extraPay = preference ? preference.cents / 100 : EXTRA_PAY_GROSS;
       const includeExtraPay = preference?.included ?? true;
       const total = money((month.total || 0) - (month.extraPay || 0) + extraPay);
-      byKey.set(key, { ...month, extraPay, includeExtraPay, total });
+      byKey.set(key, { ...month, extraPay, includeExtraPay, extraIrpf: preference?.irpf ?? null, total });
     }
   }
   return [...byKey.values()].sort((a, b) => b.key.localeCompare(a.key));
@@ -40,9 +63,11 @@ export function salaryPeriod(items = [], period = 'month', extraPay = 0, include
     const day = Number(item.payroll?.date?.slice(-2));
     return period === 'first' ? day <= 15 : day > 15;
   });
+  const includedExtra = period === 'second' || (period === 'first' && !includeExtraPay) ? 0 : extraPay;
   return {
+    extraPay: includedExtra,
     items: filtered,
-    total: money(filtered.reduce((sum, item) => sum + Number(item.payroll?.total || 0), period === 'second' || (period === 'first' && !includeExtraPay) ? 0 : extraPay)),
+    total: money(filtered.reduce((sum, item) => sum + Number(item.payroll?.total || 0), includedExtra)),
     premiums: money(filtered.reduce((sum, item) => sum + Number(item.payroll?.prima || 0), 0))
   };
 }

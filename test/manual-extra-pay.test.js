@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseExtraPayCents, withExtraPay, salaryPeriod } from '../src/manualSalary.js';
+import { parseExtraPayRate, salaryAmounts, parseExtraPayCents, withExtraPay, salaryPeriod } from '../src/manualSalary.js';
 import { closedMonthlyAverage } from '../src/closedMonthlyAverage.js';
 
 test('Dos pagas íntegras por año incluso sin jornales, sin duplicar al recargar', () => {
@@ -63,4 +63,34 @@ test('Se puede conservar una extra a cero sin jornales y sin perder su año', ()
   const december = months.find(m => m.key === '2025-12');
   assert.equal(december.extraPay, 0);
   assert.equal(december.total, 0);
+});
+
+test('El IRPF de la paga admite cero, coma, punto y retorno al general', () => {
+  assert.equal(parseExtraPayRate(' '), null);
+  assert.equal(parseExtraPayRate('0'), 0);
+  assert.equal(parseExtraPayRate('30,33'), 30.33);
+  assert.equal(parseExtraPayRate('33.90'), 33.9);
+  for (const invalid of ['-2', '100.01', '3,444', '1e2']) assert.ok(Number.isNaN(parseExtraPayRate(invalid)));
+  assert.equal(salaryAmounts(100, 25, [{extraPay:100, extraIrpf:0}]).net, 100);
+  assert.equal(salaryAmounts(100, 25, [{extraPay:100, extraIrpf:null}]).net, 75);
+});
+
+test('Cada recibo redondea su retención y el resto conserva el IRPF general', () => {
+  const extras = withExtraPay([], '2026-06', {
+    '2026-06': {cents:213254, included:true, irpf:33.9},
+    '2026-12': {cents:276215, included:true, irpf:30.33}
+  });
+  const [dec, jun] = extras;
+  assert.deepEqual(salaryAmounts(jun.total, 20, [jun]), {withholding:722.93, net:1409.61});
+  assert.deepEqual(salaryAmounts(dec.total, 20, [dec]), {withholding:837.76, net:1924.39});
+  assert.deepEqual(salaryAmounts(jun.total + dec.total + 1000, 20, extras), {withholding:1760.69, net:4134});
+  const rows = [{payroll:{ date:'2026-06-03', total:100 }}];
+  const net = (period, included) => {
+    const summary = salaryPeriod(rows, period, jun.extraPay, included);
+    return salaryAmounts(summary.total, 20, [{extraPay:summary.extraPay, extraIrpf:jun.extraIrpf}]).net;
+  };
+  assert.equal(net('first', true), 1489.61);
+  assert.equal(net('first', false), 80);
+  assert.equal(net('second', true), 0);
+  assert.equal(net('month', false), 1489.61);
 });

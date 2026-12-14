@@ -82,3 +82,6 @@ button.visual-extra-pay { width:100%; text-align:left; cursor:pointer; font-fami
 .extra-pay-editor fieldset > div { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
 .extra-pay-editor fieldset > div button { flex:1; background:#edf3fa; color:#173c60; }
 .extra-pay-editor fieldset button[type=submit] { background:#105687; color:white; }
+.extra-tax-preview { display:grid; gap:5px; background:#edf9f7; color:#105a54; border-radius:9px; padding:12px; font-size:14px; }
+.extra-tax-preview span { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; }
+.extra-pay-editor { overflow-y:auto; }

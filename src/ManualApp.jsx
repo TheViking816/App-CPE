@@ -760,11 +760,11 @@ function Salary({ session, onSession }) {
     openNotification(item, window.location.hash.endsWith('?source=push') ? 'push' : 'app');
   }, [notifications, tab, notificationRoute]);
 
-  async function saveExtraPay(key, cents, included) {
-    const saved = await rpc('app_cpe_set_extra_pay', {
-      p_token: session.token, p_month: key, p_cents: cents, p_included: included
+  async function saveExtraPay(key, cents, included, rate) {
+    const saved = await rpc('app_cpe_save_extra_pay', {
+      p_token: session.token, p_month: key, p_cents: cents, p_included: included, p_irpf: rate
     });
-    if (!saved || saved.cents !== cents || saved.included !== included) throw new Error('No se pudo confirmar el cambio.');
+    if (!saved || saved.cents !== cents || saved.included !== included || saved.irpf !== rate) throw new Error('No se pudo confirmar el cambio.');
     setExtraPaySettings(current => ({ ...current, [key]: saved }));
   }
 
