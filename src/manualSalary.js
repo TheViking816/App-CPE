@@ -7,31 +7,42 @@ const monthName = (year, month) => new Intl.DateTimeFormat('es-ES', { month: 'lo
 const money = (value) => Number(Number(value || 0).toFixed(2));
 const monthNumbers = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [monthName(2026, index + 1).split(' ')[0], index + 1]));
 
-// Las extras se calculan al mostrar el historial, sin crear jornales ni registros personales.
-const EXTRA_PAY_GROSS = 2762.15;
+export const EXTRA_PAY_GROSS = 2762.15;
 
-export function withExtraPay(months, selectedMonthKey) {
+export function parseExtraPayCents(input) {
+  const value = input.trim();
+  const grouped = /^\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(value);
+  if (!grouped && !/^\d+(?:[.,]\d{1,2})?$/.test(value)) return null;
+  const normalized = grouped ? value.replaceAll('.', '') : value;
+  const cents = Math.round(Number(normalized.replace(',', '.')) * 100);
+  return cents <= 2147483647 ? cents : null;
+}
+
+export function withExtraPay(months, selectedMonthKey, preferences = {}) {
   const byKey = new Map(months.map(month => [month.key, month]));
-  const years = new Set([selectedMonthKey, ...byKey.keys()].map(key => key.slice(0, 4)));
+  const years = new Set([selectedMonthKey, ...byKey.keys(), ...Object.keys(preferences)].map(key => key.slice(0, 4)));
   for (const year of years) {
     for (const number of [6, 12]) {
       const key = `${year}-${pad(number)}`;
       const month = byKey.get(key) || { key, label: monthName(Number(year), number), items: [], premiums: 0 };
-      const total = money((month.total || 0) - (month.extraPay || 0) + EXTRA_PAY_GROSS);
-      byKey.set(key, { ...month, extraPay: EXTRA_PAY_GROSS, total });
+      const preference = preferences[key];
+      const extraPay = preference ? preference.cents / 100 : EXTRA_PAY_GROSS;
+      const includeExtraPay = preference?.included ?? true;
+      const total = money((month.total || 0) - (month.extraPay || 0) + extraPay);
+      byKey.set(key, { ...month, extraPay, includeExtraPay, total });
     }
   }
   return [...byKey.values()].sort((a, b) => b.key.localeCompare(a.key));
 }
 
-export function salaryPeriod(items = [], period = 'month', extraPay = 0) {
+export function salaryPeriod(items = [], period = 'month', extraPay = 0, includeExtraPay = true) {
   const filtered = period === 'month' ? items : items.filter((item) => {
     const day = Number(item.payroll?.date?.slice(-2));
     return period === 'first' ? day <= 15 : day > 15;
   });
   return {
     items: filtered,
-    total: money(filtered.reduce((sum, item) => sum + Number(item.payroll?.total || 0), period === 'second' ? 0 : extraPay)),
+    total: money(filtered.reduce((sum, item) => sum + Number(item.payroll?.total || 0), period === 'second' || (period === 'first' && !includeExtraPay) ? 0 : extraPay)),
     premiums: money(filtered.reduce((sum, item) => sum + Number(item.payroll?.prima || 0), 0))
   };
 }

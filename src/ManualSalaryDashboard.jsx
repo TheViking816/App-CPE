@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { CalendarRange, ChevronDown, Percent, ReceiptText, RefreshCw, Save, WalletCards } from 'lucide-react';
-import { salaryPeriod } from './manualSalary.js';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarRange, ChevronDown, Pencil, Percent, ReceiptText, RefreshCw, Save, WalletCards } from 'lucide-react';
+import { EXTRA_PAY_GROSS, parseExtraPayCents, salaryPeriod } from './manualSalary.js';
 import { formatEuro } from './payroll.js';
 import { closedMonthlyAverage } from './closedMonthlyAverage.js';
 
@@ -13,7 +13,60 @@ const shortMonthLabel = (item) => {
   return month >= 1 && month <= 12 && year ? `${titleCase(shortMonths[month - 1].toLocaleLowerCase('es-ES'))} ${year}` : titleCase(item.label);
 };
 
-export function ManualSalaryDashboard({ months, monthChoices, chosen, period, onPeriodChange, onMonthChange, onRefresh, irpf, onIrpfChange, onIrpfSave, busy, onImport, onAdd, onAddPaidDay, portalAction, children }) {
+function ExtraPayEditor({ month, onSave, onClose }) {
+  const dialog = useRef(null);
+  const decimal = amount => amount.toFixed(2).replace('.', ',');
+  const [gross, setGross] = useState(() => decimal(month.extraPay));
+  const [included, setIncluded] = useState(month.includeExtraPay);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const node = dialog.current;
+    node.showModal();
+    return () => node.close();
+  }, []);
+
+  async function submit(event) {
+    event.preventDefault();
+    const cents = parseExtraPayCents(gross);
+    if (cents === null) return setError('Introduce un importe válido con un máximo de dos decimales.');
+    setSaving(true);
+    setError('');
+    try {
+      await onSave(month.key, cents, included);
+      onClose();
+    } catch {
+      setError('No se pudo guardar la paga. Vuelve a intentarlo.');
+      setSaving(false);
+    }
+  }
+
+  return <dialog ref={dialog} className="portal-links-notice extra-pay-editor" aria-labelledby="extra-pay-heading"
+    onCancel={event => { event.preventDefault(); if (!saving) onClose(); }}>
+    <h2 id="extra-pay-heading">Paga extra de {month.label}</h2>
+    <form onSubmit={submit}>
+      <fieldset disabled={saving}>
+        <label>Importe bruto (€)
+          <input autoFocus inputMode="decimal" value={gross} onChange={event => setGross(event.target.value)} />
+        </label>
+        <button type="button" className="restore-extra" onClick={() => setGross(decimal(EXTRA_PAY_GROSS))}>
+          Usar importe de tabla · {formatEuro(EXTRA_PAY_GROSS)}
+        </button>
+        <label className="extra-toggle">
+          <input type="checkbox" checked={included} onChange={event => setIncluded(event.target.checked)} />
+          Incluir en la 1ª quincena
+        </label>
+        <p>La paga se suma al mes y al año aunque la separes de la quincena.</p>
+        {error && <p role="alert">{error}</p>}
+        <div><button type="button" onClick={onClose}>Cancelar</button>
+          <button type="submit">{saving ? 'Guardando…' : 'Guardar'}</button></div>
+      </fieldset>
+    </form>
+  </dialog>;
+}
+
+export function ManualSalaryDashboard({ onSaveExtraPay, months, monthChoices, chosen, period, onPeriodChange, onMonthChange, onRefresh, irpf, onIrpfChange, onIrpfSave, busy, onImport, onAdd, onAddPaidDay, portalAction, children }) {
+  const [editingExtra, setEditingExtra] = useState(false);
   const [annualExpanded, setAnnualExpanded] = useState(false);
   const [jornalesExpanded, setJornalesExpanded] = useState(true);
   const year = Number(chosen?.key?.slice(0, 4)) || new Date().getFullYear();
@@ -34,9 +87,9 @@ export function ManualSalaryDashboard({ months, monthChoices, chosen, period, on
       monthlyAverage: closedMonthlyAverage(entries, year)
     };
   }, [months, year]);
-  const first = salaryPeriod(chosen?.items, 'first', chosen?.extraPay);
-  const second = salaryPeriod(chosen?.items, 'second', chosen?.extraPay);
-  const selected = salaryPeriod(chosen?.items, period, chosen?.extraPay);
+  const first = salaryPeriod(chosen?.items, 'first', chosen?.extraPay, chosen?.includeExtraPay);
+  const second = salaryPeriod(chosen?.items, 'second', chosen?.extraPay, chosen?.includeExtraPay);
+  const selected = salaryPeriod(chosen?.items, period, chosen?.extraPay, chosen?.includeExtraPay);
   const selectedWorkDays = selected.items.filter((item) => !item.isVacation && !item.isTraining && !item.isPaidLeave && !item.isUnionLeave && !item.isMonitorDay).length;
   const selectedVacationDays = selected.items.filter((item) => item.isVacation).length;
   const selectedTrainingDays = selected.items.filter((item) => item.isTraining).length;
@@ -57,14 +110,15 @@ export function ManualSalaryDashboard({ months, monthChoices, chosen, period, on
         <div className="visual-hero-main"><div><span>Neto estimado</span><strong>{formatEuro(net)}</strong><small>{selectedCountLabel} · IRPF {irpf}%</small></div><div className="visual-irpf-ring" style={{ '--salary-progress': `${Math.max(0, Math.min(100, 100 - irpf)) * 3.6}deg` }}><span>{irpf}%</span><small>IRPF</small></div></div>
         <div className="visual-hero-metrics"><div><span><ReceiptText size={17} /> Bruto</span><strong>{formatEuro(selected.total)}</strong></div><div><span><Percent size={17} /> Retención</span><strong>-{formatEuro(withholding)}</strong></div></div>
       </div>
-      <div className="visual-period-tabs" role="group" aria-label="Ver salario por periodo">{[['first', first.total], ['second', second.total], ['month', first.total + second.total]].map(([key, amount]) => <button key={key} className={period === key ? 'is-active' : ''} type="button" aria-pressed={period === key} onClick={() => onPeriodChange(key)}><span>{periodNames[key]}</span><strong>{formatEuro(amount)}</strong></button>)}</div>
-      {chosen?.extraPay > 0 && period !== 'second' && (
-        <div className="visual-extra-pay">
-          <div><strong>Paga extra de {chosen.key.endsWith('-06') ? 'junio' : 'diciembre'}</strong>
-            <small>1ª quincena · Incluida en el bruto</small></div>
-          <strong>{formatEuro(chosen.extraPay)}</strong>
-        </div>
+      <div className="visual-period-tabs" role="group" aria-label="Ver salario por periodo">{[['first', first.total], ['second', second.total], ['month', chosen.total]].map(([key, amount]) => <button key={key} className={period === key ? 'is-active' : ''} type="button" aria-pressed={period === key} onClick={() => onPeriodChange(key)}><span>{periodNames[key]}</span><strong>{formatEuro(amount)}</strong></button>)}</div>
+      {chosen?.extraPay != null && period !== 'second' && (
+        <button type="button" className="visual-extra-pay" onClick={() => setEditingExtra(true)}>
+          <span><strong>Paga extra de {chosen.key.endsWith('-06') ? 'junio' : 'diciembre'}</strong>
+            <small>{chosen.includeExtraPay ? 'Incluida en la 1ª quincena' : 'Fuera de la quincena · Incluida en el mes'}</small></span>
+          <strong>{formatEuro(chosen.extraPay)} <Pencil size={15} aria-label="Editar" /></strong>
+        </button>
       )}
+      {editingExtra && <ExtraPayEditor month={chosen} onSave={onSaveExtraPay} onClose={() => setEditingExtra(false)} />}
       <section className={`visual-annual${annualExpanded ? ' is-open' : ''}`}><button className="visual-accordion-button" type="button" onClick={() => setAnnualExpanded((value) => !value)} aria-expanded={annualExpanded}><span className="visual-annual-title"><CalendarRange size={25} /><span><small>Resumen anual</small><strong>{year}</strong></span></span><span className="visual-annual-total"><strong>{annual.count} {annual.count === 1 ? 'jornal' : 'jornales'}{annual.vacationDays ? ` + ${annual.vacationDays} VA` : ''}{annual.trainingDays ? ` + ${annual.trainingDays} FM` : ''}{annual.paidLeaveDays ? ` + ${annual.paidLeaveDays} VP` : ''}{annual.unionDays ? ` + ${annual.unionDays} RS` : ''}{annual.monitorDays ? ` + ${annual.monitorDays} MO` : ''}</strong><small>{formatEuro(annual.total)} bruto</small></span><ChevronDown size={21} /></button>
         {annualExpanded && <div className="visual-annual-content"><div className="visual-annual-kpis"><div><span>Número de jornales</span><strong>{annual.count}</strong></div>{annual.vacationDays > 0 && <div><span>Días de vacaciones</span><strong>{annual.vacationDays}</strong></div>}{annual.trainingDays > 0 && <div><span>Días de formación</span><strong>{annual.trainingDays}</strong></div>}{annual.paidLeaveDays > 0 && <div><span>Días de permiso retribuido</span><strong>{annual.paidLeaveDays}</strong></div>}{annual.unionDays > 0 && <div><span>Días de representación sindical</span><strong>{annual.unionDays}</strong></div>}{annual.monitorDays > 0 && <div><span>Días de monitor</span><strong>{annual.monitorDays}</strong></div>}<div><span>Pagas extras incluidas</span><strong>{formatEuro(annual.extras)}</strong></div><div><span>Bruto anual</span><strong>{formatEuro(annual.total)}</strong></div><div><span>Media mensual</span><strong>{formatEuro(annual.monthlyAverage.amount)}</strong><small>{annual.monthlyAverage.months ? `Media de ${annual.monthlyAverage.months} ${annual.monthlyAverage.months === 1 ? 'mes cerrado' : 'meses cerrados'}` : 'Sin meses cerrados con ingresos'}</small></div><div><span>Neto anual</span><strong>{formatEuro(annual.total * (1 - irpf / 100))}</strong></div></div><div className="visual-annual-chart" aria-label="Jornales por mes">{annual.entries.map((entry) => <button key={entry.number} type="button" onClick={() => onMonthChange(`${year}-${String(entry.number).padStart(2, '0')}`)} title={`${shortMonths[entry.number - 1]}: ${entry.count} jornales`} aria-label={`Ver ${shortMonths[entry.number - 1]}, ${entry.count} jornales`}><span>{entry.count || ''}</span><i style={{ height: `${Math.max(entry.count ? 12 : 2, entry.count / maxCount * 72)}px` }} /><small>{shortMonths[entry.number - 1]}</small></button>)}</div></div>}
       </section>
