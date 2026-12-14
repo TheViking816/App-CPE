@@ -43,45 +43,75 @@
 @media(max-width:500px){.visual-header .brand strong { font-size:19px; }.visual-header .brand-logo { width:45px; height:45px; }.visual-header .header-actions>span { display:none; }.visual-page-heading { padding:18px; }.visual-toolbar>span { font-size:12px; }.visual-toolbar button.visual-add,.visual-toolbar button.visual-add-paid { font-size:12px; }.visual-salary-hero { padding:15px; }.visual-hero-title strong { font-size:17px; }.visual-hero-title small { font-size:12px; }.visual-hero-icon { width:40px; height:40px; }.visual-period-label { font-size:10px; padding:7px; }.visual-hero-main { gap:9px; }.visual-hero-main>div:first-child>strong { font-size:35px; }.visual-irpf-ring { width:66px; height:66px; }.visual-irpf-ring span { font-size:16px; }.visual-hero-metrics { gap:6px; }.visual-hero-metrics>div { padding:8px; }.visual-hero-metrics span { font-size:10px; }.visual-hero-metrics strong { font-size:14px; }.visual-period-tabs button { min-height:64px; }.visual-period-tabs button span { font-size:11px; }.visual-period-tabs button strong { font-size:12px; }.visual-accordion-button { padding:12px; }.visual-annual-title strong,.visual-annual-total strong { font-size:15px; }.visual-annual-title small,.visual-annual-total small { font-size:10px; }.visual-annual-chart { gap:2px; }.visual-annual-chart small { font-size:8px; }.visual-journal-content .jornal-card { grid-template-columns:82px minmax(0,1fr); }.paid-day-editor form { grid-template-columns:1fr; }.paid-day-rate { grid-column:auto; }}
 @media(max-width:500px){.visual-toolbar select{flex:0 0 118px;min-width:118px}.visual-toolbar>div{justify-content:flex-start}.visual-toolbar button.visual-add-paid{white-space:nowrap}}
 
-.visual-extra-pay {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:8px;
-  padding:12px 14px;
-  border:1px solid #a6dcd5;
-  border-radius:9px;
-  background:#edf9f7;
-  color:#105a54;
-  font-size:14px;
+button.visual-extra-pay {
+  width:100%; display:grid; gap:12px; padding:14px; cursor:pointer;
+  background:#fff; color:#0a2a54; border:1px solid #d2e1ee; border-radius:10px;
+  font:inherit; font-size:15px; text-align:left; font-variant-numeric:tabular-nums;
 }
-.visual-extra-pay small { display:block; margin-top:3px; }
-.visual-extra-pay > strong { white-space:nowrap; }
-button.visual-extra-pay { width:100%; text-align:left; cursor:pointer; font-family:inherit; }
-.visual-extra-pay svg { vertical-align:middle; margin-left:3px; }
-.extra-pay-editor fieldset { display:grid; gap:10px; padding:0; border:0; min-width:0; margin:0; }
-.extra-pay-editor label { font-weight:700; font-size:15px; }
-.extra-pay-editor input[inputmode] {
-  display:block;
-  width:100%;
-  box-sizing:border-box;
-  margin-top:6px;
-  padding:12px;
-  font-size:18px;
-  color:#142f48;
-  background:white;
-  border:1px solid #97adbf;
-  border-radius:8px;
+.visual-extra-pay:hover { border-color:#84b6d8; }
+.extra-pay-title, .extra-edit, .extra-icon { display:flex; align-items:center; gap:10px; }
+.extra-icon { width:36px; height:36px; flex:none; border-radius:10px; justify-content:center; background:#e5f3fd; color:#0e659d; }
+.extra-pay-title small { display:block; font-size:12px; color:#516d85; margin-top:2px; }
+.extra-edit { margin-left:auto; color:#105f98; background:#eaf5fe; gap:6px; font-size:12px; font-weight:700; padding:8px 10px; border-radius:8px; }
+.extra-breakdown {
+  display:grid; grid-template-columns:1fr .85fr 1fr; align-items:center;
+  padding:10px 0; border-radius:8px; background:#f1f6fb; text-align:center;
 }
-.extra-pay-editor button { font:inherit; font-weight:600; border:0; border-radius:9px; cursor:pointer; }
-.extra-pay-editor button.restore-extra { font-size:14px; padding:0; text-align:left; color:#105687; background:transparent; }
-.extra-pay-editor .extra-toggle { display:flex; align-items:center; gap:10px; min-height:44px; }
-.extra-pay-editor input[type=checkbox] { width:21px; height:21px; margin:0; accent-color:#10645b; }
-.extra-pay-editor p { color:#405673; font-size:14px; line-height:1.45; margin:0; }
+.extra-breakdown > span { display:grid; gap:3px; font-size:12px; font-weight:600; color:#4a6680; }
+.extra-breakdown > span + span { border-left:1px solid #d3e2ef; }
+.extra-breakdown strong { color:#0a2a54; font-size:15px; overflow-wrap:anywhere; }
+.extra-breakdown > span:last-child strong { color:#00776e; }
+@media(min-width:760px) {
+  button.visual-extra-pay { grid-template-columns:1fr 1.15fr auto; align-items:center; padding:12px 18px; gap:20px; }
+  .visual-extra-pay .extra-pay-title { display:contents; }
+  .visual-extra-pay .extra-icon { display:none; }
+  .extra-edit { grid-column:3; grid-row:1; }
+  .extra-breakdown { grid-column:2; grid-row:1; }
+}
+@media(max-width:380px) {
+  button.visual-extra-pay { padding:10px; font-size:14px; }
+  .visual-extra-pay .extra-pay-title { gap:6px; }
+  .visual-extra-pay .extra-icon { display:none; }
+  .extra-breakdown strong { font-size:13px; }
+}
+dialog.portal-links-notice.extra-pay-editor {
+  width:min(420px,calc(100% - 24px)); max-height:calc(100dvh - 24px);
+  padding:0; border:0; overflow-y:auto; color:#0a2a54;
+}
+.extra-pay-editor::backdrop { background:#091e39aa; backdrop-filter:blur(3px); }
+.extra-pay-header { padding:20px; background:linear-gradient(130deg,#0a2a54,#103d70 60%,#126678); color:white; }
+.extra-pay-header .extra-icon { background:#ffffff20; color:white; width:40px; height:40px; }
+.extra-pay-editor .extra-pay-header h2 { margin:0; font-size:19px; color:white; }
+.extra-pay-header small { color:#81eee3; margin:0; text-transform:uppercase; letter-spacing:.08em; font-size:11px; }
+.extra-tax-preview { display:flex; gap:8px; justify-content:space-between; align-items:end; margin-top:16px; padding-top:14px; border-top:1px solid #ffffff36; font-variant-numeric:tabular-nums; }
+.extra-tax-preview span { color:#d5e9fb; font-weight:600; font-size:13px; min-width:0; }
+.extra-tax-preview strong { display:block; color:white; font-size:26px; line-height:1.15; margin-top:4px; overflow-wrap:anywhere; }
+.extra-tax-preview span:last-child { text-align:right; }
+.extra-tax-preview span:last-child strong { font-size:18px; }
+.extra-pay-editor fieldset { display:grid; gap:10px; padding:18px 20px 20px; border:0; min-width:0; margin:0; }
+.extra-pay-editor label { font-weight:700; font-size:14px; }
+.extra-input { display:flex; align-items:center; margin-top:6px; border:1px solid #bed1e3; border-radius:9px; background:#f7fafd; padding-right:14px; color:#456683; }
+.extra-input input[inputmode] { min-width:0; width:100%; padding:11px 12px; font:inherit; font-size:17px; color:#0a2a54; background:transparent; border:0; outline:none; }
+.extra-input:focus-within { border-color:#126ba6; box-shadow:0 0 0 3px #147abc1a; }
+.extra-pay-editor button { font:inherit; font-weight:700; border:0; border-radius:9px; cursor:pointer; font-size:14px; }
+.extra-pay-editor button.restore-extra { display:flex; align-items:center; gap:6px; margin:-8px 0 -4px; font-size:13px; padding:0; text-align:left; color:#105f98; background:transparent; }
+.extra-pay-editor .extra-toggle { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:13px; background:#eff6fc; border-radius:10px; cursor:pointer; margin:4px 0; }
+.extra-pay-editor input[type=checkbox] { appearance:none; flex:none; width:42px; height:25px; padding:3px; border:none; margin:0; border-radius:20px; background:#70859a; cursor:pointer; box-sizing:border-box; }
+.extra-toggle input:checked { background:#087e79; }
+.extra-toggle input::before { content:''; display:block; height:19px; width:19px; border-radius:50%; background:white; }
+.extra-toggle input:checked::before { transform:translateX(17px); }
+.extra-pay-editor p, .extra-toggle small { color:#516d85; font-size:13px; line-height:1.4; margin:0; font-weight:400; }
+.extra-toggle small { display:block; margin-top:3px; }
 .extra-pay-editor p[role=alert] { color:#ae2535; }
-.extra-pay-editor fieldset > div { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+.extra-pay-editor fieldset > div { display:flex; gap:10px; margin-top:4px; }
 .extra-pay-editor fieldset > div button { flex:1; background:#edf3fa; color:#173c60; }
-.extra-pay-editor fieldset button[type=submit] { background:#105687; color:white; }
-.extra-tax-preview { display:grid; gap:5px; background:#edf9f7; color:#105a54; border-radius:9px; padding:12px; font-size:14px; }
-.extra-tax-preview span { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; }
-.extra-pay-editor { overflow-y:auto; }
+.extra-pay-editor fieldset button[type=submit] { background:#105e98; color:white; }
+@media(max-width:385px) {
+  .visual-content .visual-salary-card { grid-template-columns:minmax(0,1fr); }
+  .visual-salary-card .visual-hero-metrics > div { flex-direction:column; justify-content:center; gap:4px; padding:6px; }
+  .visual-salary-card .visual-hero-heading { flex-wrap:wrap; gap:8px; }
+  .visual-salary-card .visual-hero-title .visual-hero-icon { display:none; }
+  .visual-salary-card .visual-hero-main strong { font-size:26px; }
+  .visual-salary-card .visual-hero-main small { font-size:11px; }
+  .visual-salary-card .visual-period-tabs button span { font-size:10px; white-space:normal; }
+}

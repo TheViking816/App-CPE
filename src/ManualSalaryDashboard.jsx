@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarRange, ChevronDown, Pencil, Percent, ReceiptText, RefreshCw, Save, WalletCards } from 'lucide-react';
+import { CalendarRange, ChevronDown, Gift, RotateCcw, Pencil, Percent, ReceiptText, RefreshCw, Save, WalletCards } from 'lucide-react';
 import { EXTRA_PAY_GROSS, parseExtraPayCents, parseExtraPayRate, salaryAmounts, salaryPeriod } from './manualSalary.js';
 import { formatEuro } from './payroll.js';
 import { closedMonthlyAverage } from './closedMonthlyAverage.js';
@@ -47,29 +47,35 @@ function ExtraPayEditor({ month, irpf, onSave, onClose }) {
 
   return <dialog ref={dialog} className="portal-links-notice extra-pay-editor" aria-labelledby="extra-pay-heading"
     onCancel={event => { event.preventDefault(); if (!saving) onClose(); }}>
-    <h2 id="extra-pay-heading">Paga extra de {month.label}</h2>
+    <div className="extra-pay-header">
+      <div className="extra-pay-title">
+        <span className="extra-icon"><Gift size={21} /></span>
+        <h2 id="extra-pay-heading"><small>Paga extra</small>{titleCase(month.label)}</h2>
+      </div>
+      <output className="extra-tax-preview">
+        <span>Neto de la paga<strong>{preview ? formatEuro(preview.net) : '—'}</strong></span>
+        <span>Retención<strong>{preview ? formatEuro(preview.withholding) : '—'}</strong></span>
+      </output>
+    </div>
     <form onSubmit={submit}>
       <fieldset disabled={saving}>
-        <label>Importe bruto (€)
-          <input autoFocus inputMode="decimal" value={gross} onChange={event => setGross(event.target.value)} />
+        <label>Importe bruto
+          <span className="extra-input"><input inputMode="decimal" value={gross} onChange={event => setGross(event.target.value)} />
+            <span>€</span></span>
         </label>
         <button type="button" className="restore-extra" onClick={() => setGross(decimal(EXTRA_PAY_GROSS))}>
-          Usar importe de tabla · {formatEuro(EXTRA_PAY_GROSS)}
+          <RotateCcw size={14} /> Usar importe de tabla · {formatEuro(EXTRA_PAY_GROSS)}
         </button>
-        <label>IRPF solo de esta paga (%)
-          <input inputMode="decimal" value={rateInput} placeholder={`General · ${decimal(irpf)} %`}
+        <label>IRPF solo de esta paga
+          <span className="extra-input"><input inputMode="decimal" value={rateInput} placeholder={`General · ${decimal(irpf)}`}
             onChange={event => setRateInput(event.target.value)} />
+            <span>%</span></span>
         </label>
         <p>Déjalo vacío para usar el IRPF general ({decimal(irpf)} %).</p>
-        {preview && <output className="extra-tax-preview">
-          <span>Retención <strong>{formatEuro(preview.withholding)}</strong></span>
-          <span>Neto de la paga <strong>{formatEuro(preview.net)}</strong></span>
-        </output>}
         <label className="extra-toggle">
-          <input type="checkbox" checked={included} onChange={event => setIncluded(event.target.checked)} />
-          Incluir en la 1ª quincena
+          <span>Incluir en la 1ª quincena<small>Siempre cuenta en el mes y el año.</small></span>
+          <input type="checkbox" role="switch" checked={included} onChange={event => setIncluded(event.target.checked)} />
         </label>
-        <p>La paga se suma al mes y al año aunque la separes de la quincena.</p>
         {error && <p role="alert">{error}</p>}
         <div><button type="button" onClick={onClose}>Cancelar</button>
           <button type="submit">{saving ? 'Guardando…' : 'Guardar'}</button></div>
@@ -130,10 +136,18 @@ export function ManualSalaryDashboard({ onSaveExtraPay, months, monthChoices, ch
       <div className="visual-period-tabs" role="group" aria-label="Ver salario por periodo">{[['first', first.total], ['second', second.total], ['month', chosen.total]].map(([key, amount]) => <button key={key} className={period === key ? 'is-active' : ''} type="button" aria-pressed={period === key} onClick={() => onPeriodChange(key)}><span>{periodNames[key]}</span><strong>{formatEuro(amount)}</strong></button>)}</div>
       {chosen?.extraPay != null && period !== 'second' && (
         <button type="button" className="visual-extra-pay" onClick={() => setEditingExtra(true)}>
-          <span><strong>Paga extra de {chosen.key.endsWith('-06') ? 'junio' : 'diciembre'}</strong>
-            <small>{chosen.includeExtraPay ? 'Incluida en la 1ª quincena' : 'Fuera de la quincena · Incluida en el mes'}</small>
-            <small>IRPF {String(extraRate).replace('.', ',')} % · Neto {formatEuro(extraNet)}</small></span>
-          <strong>{formatEuro(chosen.extraPay)} <Pencil size={15} aria-label="Editar" /></strong>
+          <span className="extra-pay-title">
+            <span className="extra-icon"><Gift size={20} /></span>
+            <span><strong>Paga extra de {chosen.key.endsWith('-06') ? 'junio' : 'diciembre'}</strong>
+              <small>{chosen.includeExtraPay ? 'Incluida en la 1ª quincena' : 'Solo en el mes y el año'}</small>
+            </span>
+            <span className="extra-edit"><Pencil size={14} /> Editar</span>
+          </span>
+          <span className="extra-breakdown">
+            <span>Bruto<strong>{formatEuro(chosen.extraPay)}</strong></span>
+            <span>IRPF<strong>{String(extraRate).replace('.', ',')} %</strong></span>
+            <span>Neto<strong>{formatEuro(extraNet)}</strong></span>
+          </span>
         </button>
       )}
       {editingExtra && <ExtraPayEditor irpf={irpf} month={chosen} onSave={onSaveExtraPay} onClose={() => setEditingExtra(false)} />}
