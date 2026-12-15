@@ -1072,8 +1072,8 @@ function EntryNotice({ session, linksAvailable, onOpenSalary }) {
   if (!storageKey) return null;
   if (storageKey === extraPayKey) {
     return <dialog ref={dialog} className="portal-links-notice extra-pay-notice" aria-labelledby="extra-pay-title" aria-describedby="extra-pay-description">
-      <h2 id="extra-pay-title">La paga extra de Navidad pasa a noviembre</h2>
-      <p id="extra-pay-description">En el Sueldómetro, la paga que veías en la primera quincena de diciembre está ahora en la <strong>segunda quincena de noviembre</strong>. Se mantienen tu importe, tu IRPF y la opción de incluirla en la quincena.</p>
+      <h2 id="extra-pay-title">Paga extra de diciembre</h2>
+      <p id="extra-pay-description">La cobras a mediados de diciembre junto con la <strong>segunda quincena de noviembre</strong>. Ahora la encontrarás en esa quincena del Sueldómetro. Se mantienen tu importe, tu IRPF y la opción de incluirla en la quincena.</p>
       <form method="dialog">
         <a href="#/sueldometro" onClick={event => {
           if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

@@ -13,6 +13,8 @@ const shortMonthLabel = (item) => {
   return month >= 1 && month <= 12 && year ? `${titleCase(shortMonths[month - 1].toLocaleLowerCase('es-ES'))} ${year}` : titleCase(item.label);
 };
 
+const extraPayName = month => month.key.endsWith('-11') ? 'Paga extra de diciembre' : 'Paga extra de junio';
+
 function ExtraPayEditor({ month, irpf, onSave, onClose }) {
   const dialog = useRef(null);
   const decimal = amount => amount.toFixed(2).replace('.', ',');
@@ -50,7 +52,7 @@ function ExtraPayEditor({ month, irpf, onSave, onClose }) {
     <div className="extra-pay-header">
       <div className="extra-pay-title">
         <span className="extra-icon"><Gift size={21} /></span>
-        <h2 id="extra-pay-heading"><small>Paga extra</small>{titleCase(month.label)}</h2>
+        <h2 id="extra-pay-heading"><small>Sueldómetro · {month.key.slice(0, 4)}</small>{extraPayName(month)}</h2>
       </div>
       <output className="extra-tax-preview">
         <span>Neto de la paga<strong>{preview ? formatEuro(preview.net) : '—'}</strong></span>
@@ -138,7 +140,7 @@ export function ManualSalaryDashboard({ onSaveExtraPay, months, monthChoices, ch
         <button type="button" className="visual-extra-pay" onClick={() => setEditingExtra(true)}>
           <span className="extra-pay-title">
             <span className="extra-icon"><Gift size={20} /></span>
-            <span><strong>Paga extra de {chosen.key.endsWith('-06') ? 'junio' : 'noviembre'}</strong>
+            <span><strong>{extraPayName(chosen)}</strong>
               <small>{chosen.includeExtraPay ? `Incluida en la ${periodNames[chosen.extraPeriod]}` : 'Solo en el mes y el año'}</small>
             </span>
             <span className="extra-edit"><Pencil size={14} /> Editar</span>
