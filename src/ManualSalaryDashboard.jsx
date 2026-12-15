@@ -37,7 +37,7 @@ function ExtraPayEditor({ month, irpf, onSave, onClose }) {
     setSaving(true);
     setError('');
     try {
-      await onSave(month.key, cents, included, rate);
+      await onSave(month.extraSettingsKey, cents, included, rate);
       onClose();
     } catch {
       setError('No se pudo guardar la paga. Vuelve a intentarlo.');
@@ -73,7 +73,7 @@ function ExtraPayEditor({ month, irpf, onSave, onClose }) {
         </label>
         <p>Déjalo vacío para usar el IRPF general ({decimal(irpf)} %).</p>
         <label className="extra-toggle">
-          <span>Incluir en la 1ª quincena<small>Siempre cuenta en el mes y el año.</small></span>
+          <span>Incluir en la {periodNames[month.extraPeriod]}<small>Siempre cuenta en el mes y el año.</small></span>
           <input type="checkbox" role="switch" checked={included} onChange={event => setIncluded(event.target.checked)} />
         </label>
         {error && <p role="alert">{error}</p>}
@@ -106,9 +106,9 @@ export function ManualSalaryDashboard({ onSaveExtraPay, months, monthChoices, ch
       monthlyAverage: closedMonthlyAverage(entries, year)
     };
   }, [months, year]);
-  const first = salaryPeriod(chosen?.items, 'first', chosen?.extraPay, chosen?.includeExtraPay);
-  const second = salaryPeriod(chosen?.items, 'second', chosen?.extraPay, chosen?.includeExtraPay);
-  const selected = salaryPeriod(chosen?.items, period, chosen?.extraPay, chosen?.includeExtraPay);
+  const first = salaryPeriod(chosen?.items, 'first', chosen?.extraPay, chosen?.includeExtraPay, chosen?.extraPeriod);
+  const second = salaryPeriod(chosen?.items, 'second', chosen?.extraPay, chosen?.includeExtraPay, chosen?.extraPeriod);
+  const selected = salaryPeriod(chosen?.items, period, chosen?.extraPay, chosen?.includeExtraPay, chosen?.extraPeriod);
   const selectedWorkDays = selected.items.filter((item) => !item.isVacation && !item.isTraining && !item.isPaidLeave && !item.isUnionLeave && !item.isMonitorDay).length;
   const selectedVacationDays = selected.items.filter((item) => item.isVacation).length;
   const selectedTrainingDays = selected.items.filter((item) => item.isTraining).length;
@@ -134,12 +134,12 @@ export function ManualSalaryDashboard({ onSaveExtraPay, months, monthChoices, ch
         <div className="visual-hero-metrics"><div><span><ReceiptText size={17} /> Bruto</span><strong>{formatEuro(selected.total)}</strong></div><div><span><Percent size={17} /> Retención</span><strong>-{formatEuro(withholding)}</strong></div></div>
       </div>
       <div className="visual-period-tabs" role="group" aria-label="Ver salario por periodo">{[['first', first.total], ['second', second.total], ['month', chosen.total]].map(([key, amount]) => <button key={key} className={period === key ? 'is-active' : ''} type="button" aria-pressed={period === key} onClick={() => onPeriodChange(key)}><span>{periodNames[key]}</span><strong>{formatEuro(amount)}</strong></button>)}</div>
-      {chosen?.extraPay != null && period !== 'second' && (
+      {chosen?.extraPay != null && selected.showExtra && (
         <button type="button" className="visual-extra-pay" onClick={() => setEditingExtra(true)}>
           <span className="extra-pay-title">
             <span className="extra-icon"><Gift size={20} /></span>
-            <span><strong>Paga extra de {chosen.key.endsWith('-06') ? 'junio' : 'diciembre'}</strong>
-              <small>{chosen.includeExtraPay ? 'Incluida en la 1ª quincena' : 'Solo en el mes y el año'}</small>
+            <span><strong>Paga extra de {chosen.key.endsWith('-06') ? 'junio' : 'noviembre'}</strong>
+              <small>{chosen.includeExtraPay ? `Incluida en la ${periodNames[chosen.extraPeriod]}` : 'Solo en el mes y el año'}</small>
             </span>
             <span className="extra-edit"><Pencil size={14} /> Editar</span>
           </span>

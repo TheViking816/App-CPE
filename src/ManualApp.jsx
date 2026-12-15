@@ -778,7 +778,7 @@ function Salary({ session, onSession }) {
     items: [], total: 0
   };
   const monthChoices = months.some((item) => item.key === chosen.key) ? months : [chosen, ...months];
-  const selected = salaryPeriod(chosen?.items, period, chosen.extraPay, chosen.includeExtraPay);
+  const selected = salaryPeriod(chosen?.items, period, chosen.extraPay, chosen.includeExtraPay, chosen.extraPeriod);
   const selectedDetailItem = selectedDetail && (chosen.items.find((item) => item.source === selectedDetail.source
     && (item.id != null ? item.id === selectedDetail.id : item.payroll.manualPremiumKey === selectedDetail.payroll.manualPremiumKey)) || selectedDetail);
   const formEstimate = useMemo(() => {
@@ -1015,7 +1015,7 @@ function Salary({ session, onSession }) {
     </form></section></ManualEditorDialog>}
     {loading ? <section className="manual-panel"><p>Cargando tu historial…</p></section> : <ManualSalaryDashboard onSaveExtraPay={saveExtraPay} months={months} monthChoices={monthChoices} chosen={chosen} period={period} onPeriodChange={setPeriod} onMonthChange={setMonth} onRefresh={load} irpf={irpf} onIrpfChange={setIrpf} onIrpfSave={() => saveIrpf({ preventDefault() {} })} busy={busy} onImport={() => { setShowImport(true); setShowForm(false); setShowPaidForm(false); setError(''); setNotice(''); }} onAdd={() => { setForm(blank()); setShowForm(true); setShowImport(false); setShowPaidForm(false); setError(''); setNotice(''); }} onAddPaidDay={() => { setPaidForm({ id: null, work_date: today(), concept_type: 'VA' }); setShowPaidForm(true); setShowImport(false); setShowForm(false); setError(''); setNotice(''); }} portalAction={(personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable) && <div className="personal-portal-actions">{personalLinkAvailable && !contractingEnabled && <PersonalPortalLinkForm token={session.token} section="donde-voy" label="Mi contratación" />}{(personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable) && <PersonalPortalLinkForm token={session.token} section="jornales" label="Jornales y primas" />}{(personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable) && <PersonalPortalLinkForm token={session.token} section="situacion-trabajador" label="Jornada flexible" />}{doblesLinkAvailable && <PersonalPortalLinkForm token={session.token} section="dobles" label="Solicitar dobles y HS" />}</div>}>
       {selected.items.some((item) => item.payroll.receptionPending) && <p className="manual-reception-notice" role="status">Total provisional: abre los jornales señalados e indica si hay recepción y entrega.</p>}
-      {!selected.items.length && chosen.extraPay != null && period !== 'second' ? null : !selected.items.length ? <div className="empty"><strong>No hay jornales en este periodo.</strong><p>Elige otra quincena o un mes del historial.</p></div> : <div className="portal-jornales-list">{selected.items.map((item, index) => <JornalCard key={`${item.source}-${item.id || item.payroll.manualPremiumKey || item.payroll.date}-${index}`} item={item} onOpen={setSelectedDetail} />)}</div>}
+      {!selected.items.length && chosen.extraPay != null && selected.showExtra ? null : !selected.items.length ? <div className="empty"><strong>No hay jornales en este periodo.</strong><p>Elige otra quincena o un mes del historial.</p></div> : <div className="portal-jornales-list">{selected.items.map((item, index) => <JornalCard key={`${item.source}-${item.id || item.payroll.manualPremiumKey || item.payroll.date}-${index}`} item={item} onOpen={setSelectedDetail} />)}</div>}
     </ManualSalaryDashboard>}{selectedDetailItem && <JornalDetail item={selectedDetailItem} receptionBusy={receptionBusy} receptionError={receptionError} onReceptionChange={updateReception} busy={busy} relayBusy={Boolean(savingRelayHourKey)} relayError={relayHourError} onRelayChange={toggleRelayHour} remateBusy={Boolean(savingRemateKey)} remateError={remateError?.key === selectedDetailItem.payroll.remateKey ? remateError?.message : ''} onRemateChange={updateRemateHours} onClose={() => { setSelectedDetail(null); setRelayHourError(''); setRemateError(null); setReceptionError(''); }} onEdit={edit} onRemove={remove} onPremium={editPremium} onEditPaid={editPaidDay} onRemovePaid={removePaidDay} />}{premiumEditor && <QuickPremiumModal value={premiumEditor.value} onChange={(value) => setPremiumEditor((current) => ({ ...current, value }))} onClose={() => setPremiumEditor(null)} onSave={savePremium} busy={busy} error={premiumError} />}</>}</div>
     <nav className="visual-bottom-nav" aria-label="Secciones de la app">
       {[
@@ -1034,10 +1034,9 @@ function Salary({ session, onSession }) {
     </nav>
     <EntryNotice key={session.chapa} session={session} onOpenSalary={() => {
       const now = new Date();
-      const month = now.getMonth() + 1;
-      const year = now.getFullYear() - (month < 6 ? 1 : 0);
-      setMonth(`${year}-${month >= 6 && month < 12 ? '06' : '12'}`);
-      setPeriod('first');
+      const year = now.getFullYear() - (now.getMonth() < 10 ? 1 : 0);
+      setMonth(`${year}-11`);
+      setPeriod('second');
       navigate('sueldometro');
     }}
       linksAvailable={personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable} />
@@ -1047,7 +1046,7 @@ function Salary({ session, onSession }) {
 
 function EntryNotice({ session, linksAvailable, onOpenSalary }) {
   const dialog = useRef(null);
-  const extraPayKey = `app-cpe:extra-pay-seen:${session.chapa}`;
+  const extraPayKey = `app-cpe:extra-pay-november-seen:${session.chapa}`;
   const linksKey = `app-cpe:portal-links-restored-seen:${session.chapa}`;
   // Show at most one announcement per visit, newest first.
   const [storageKey] = useState(() => {
@@ -1073,15 +1072,15 @@ function EntryNotice({ session, linksAvailable, onOpenSalary }) {
   if (!storageKey) return null;
   if (storageKey === extraPayKey) {
     return <dialog ref={dialog} className="portal-links-notice extra-pay-notice" aria-labelledby="extra-pay-title" aria-describedby="extra-pay-description">
-      <h2 id="extra-pay-title">Ya puedes ver tus pagas extra en el Sueldómetro</h2>
-      <p id="extra-pay-description">Las encontrarás en la primera quincena de junio y de diciembre. El neto se calcula con el IRPF que tienes guardado.</p>
+      <h2 id="extra-pay-title">La paga extra de Navidad pasa a noviembre</h2>
+      <p id="extra-pay-description">En el Sueldómetro, la paga que veías en la primera quincena de diciembre está ahora en la <strong>segunda quincena de noviembre</strong>. Se mantienen tu importe, tu IRPF y la opción de incluirla en la quincena.</p>
       <form method="dialog">
         <a href="#/sueldometro" onClick={event => {
           if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
           dialog.current.close();
           onOpenSalary();
-        }}>Ir al Sueldómetro</a>
+        }}>Ver paga en noviembre</a>
         <button type="submit">Cerrar</button>
       </form>
     </dialog>;

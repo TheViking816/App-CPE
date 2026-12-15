@@ -45,26 +45,31 @@ export function withExtraPay(months, selectedMonthKey, preferences = {}) {
   const byKey = new Map(months.map(month => [month.key, month]));
   const years = new Set([selectedMonthKey, ...byKey.keys(), ...Object.keys(preferences)].map(key => key.slice(0, 4)));
   for (const year of years) {
-    for (const number of [6, 12]) {
+    for (const number of [6, 11]) {
       const key = `${year}-${pad(number)}`;
       const month = byKey.get(key) || { key, label: monthName(Number(year), number), items: [], premiums: 0 };
-      const preference = preferences[key];
+      // La clave histórica de la paga de Navidad se conserva para leer y guardar sus ajustes.
+      const extraSettingsKey = number === 11 ? `${year}-12` : key;
+      const extraPeriod = number === 11 ? 'second' : 'first';
+      const preference = preferences[extraSettingsKey];
       const extraPay = preference ? preference.cents / 100 : EXTRA_PAY_GROSS;
       const includeExtraPay = preference?.included ?? true;
       const total = money((month.total || 0) - (month.extraPay || 0) + extraPay);
-      byKey.set(key, { ...month, extraPay, includeExtraPay, extraIrpf: preference?.irpf ?? null, total });
+      byKey.set(key, { ...month, extraSettingsKey, extraPeriod, extraPay, includeExtraPay, extraIrpf: preference?.irpf ?? null, total });
     }
   }
   return [...byKey.values()].sort((a, b) => b.key.localeCompare(a.key));
 }
 
-export function salaryPeriod(items = [], period = 'month', extraPay = 0, includeExtraPay = true) {
+export function salaryPeriod(items = [], period = 'month', extraPay = 0, includeExtraPay = true, extraPeriod = 'first') {
   const filtered = period === 'month' ? items : items.filter((item) => {
     const day = Number(item.payroll?.date?.slice(-2));
     return period === 'first' ? day <= 15 : day > 15;
   });
-  const includedExtra = period === 'second' || (period === 'first' && !includeExtraPay) ? 0 : extraPay;
+  const showExtra = period === 'month' || period === extraPeriod;
+  const includedExtra = showExtra && (period === 'month' || includeExtraPay) ? extraPay : 0;
   return {
+    showExtra,
     extraPay: includedExtra,
     items: filtered,
     total: money(filtered.reduce((sum, item) => sum + Number(item.payroll?.total || 0), includedExtra)),
