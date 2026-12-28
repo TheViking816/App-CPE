@@ -4,9 +4,9 @@ import test from "node:test";
 import { specialties } from "../src/censo.js";
 
 const expected = {
-  "conductor-1a": { count: 602, first: "72678", last: "72501" },
-  "conductor-2a": { count: 526, first: "72678", last: "72501" },
-  "pol-especialista": { count: 1334, first: "72751", last: "63059" }
+  "conductor-1a": { count: 596, first: "72678", last: "72546" },
+  "conductor-2a": { count: 523, first: "72678", last: "72546" },
+  "pol-especialista": { count: 1330, first: "72751", last: "63059" }
 };
 
 for (const [id, values] of Object.entries(expected)) {
@@ -28,5 +28,5 @@ for (const [id, values] of Object.entries(expected)) {
 test("conductor-1a incluye las nuevas chapas en su posicion correcta", () => {
   const specialty = specialties.find((item) => item.id === "conductor-1a");
   assert.equal(specialty.censo[43].chapa, "72745");
-  assert.equal(specialty.censo[522].chapa, "72788");
+  assert.equal(specialty.censo[516].chapa, "72788");
 });

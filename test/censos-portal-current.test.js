@@ -4,9 +4,9 @@ import capture from '../src/censosPortalWorkersCurrent.js';
 import { findByChapa, getDoorState, getSpecialty, specialties, validateSpecialtyCenso } from '../src/censo.js';
 
 const totals = {
-  'conductor-1a': 602, 'conductor-2a': 526, clasificador: 203,
+  'conductor-1a': 596, 'conductor-2a': 523, clasificador: 203,
   'trastainers-rtt': 652, 'pol-conductor-1a': 457, 'pol-conductor-2a': 489,
-  'pol-especialista': 1334, 'pol-trincador': 594, 'pol-trinca-coches': 155,
+  'pol-especialista': 1330, 'pol-trincador': 595, 'pol-trinca-coches': 156,
   mafis: 84, 'apoyo-operacion': 333, container: 412,
   'pol-capataz': 44, 'pol-sobordista': 48, 'pol-elevadoras': 129
 };
@@ -20,7 +20,7 @@ test('las capturas actuales contienen los quince censos completos sin credencial
       assert.equal(card.sourceUser, '72597');
     } else {
       const refreshed = /^conductor-/.test(card.id) || ['pol-trincador', 'pol-trinca-coches', 'pol-especialista'].includes(card.id);
-      assert.match(card.capturedAt, refreshed ? /^2026-12-19T/ : /^2026-10-22T/);
+      assert.match(card.capturedAt, refreshed ? /^2026-12-28T/ : /^2026-10-22T/);
     }
     if (/^conductor-/.test(card.id)) assert.equal(card.sourceUser, '72683');
     if (['pol-trincador','pol-trinca-coches','pol-especialista'].includes(card.id)) assert.equal(card.sourceUser, '72710');
@@ -56,8 +56,8 @@ for (const [id, count] of Object.entries(totals)) {
 test('las nuevas altas tienen las especialidades y posiciones exactas del portal', () => {
   for (const [id, chapa, position] of [
     ['conductor-1a', '72745', 44], ['conductor-2a', '72745', 43],
-    ['pol-trincador', '72758', 13], ['pol-trincador', '72710', 75], ['pol-trinca-coches', '72749', 15],
-    ['pol-especialista', '72788', 410]
+    ['pol-trincador', '72758', 13], ['pol-trincador', '72710', 76], ['pol-trinca-coches', '72749', 15],
+    ['pol-especialista', '72788', 412]
   ]) assert.equal(findByChapa(chapa, id)?.position, position);
   assert.equal(findByChapa('72745', 'pol-trincador'), null);
   assert.equal(findByChapa('72748', 'pol-trincador'), null);
@@ -65,9 +65,9 @@ test('las nuevas altas tienen las especialidades y posiciones exactas del portal
 });
 
 test('segunda calcula la puerta exacta y deja sin estimar una chapa sin referencia suficiente', () => {
-  const doors = getDoorState('72683', [{ key: 'NOC', raw: 72707 }, { key: 'LAB', raw: 71773 }], 'conductor-2a');
+  const doors = getDoorState('72683', [{ key: 'NOC', raw: 72311 }, { key: 'LAB', raw: 71773 }], 'conductor-2a');
   assert.deepEqual(doors.map(door => [door.doorChapa, door.doorPosition, door.distance, door.estimated]),
-    [['72707', 22, 45, false], ['71773', null, null, false]]);
+    [['72311', 443, 147, false], ['71773', null, null, false]]);
   assert.equal(doors[1].referenceChapa, null);
   assert.equal(doors[0].userPosition, 67);
 });
@@ -86,7 +86,7 @@ test('solo Lab cuenta no contratados delante; Noc y festivas conservan la distan
   ];
   const result = getDoorState('72683', doors, 'conductor-1a', workers);
   assert.equal(result.find((door) => door.key === 'LAB').distance, 2);
-  assert.equal(result.find((door) => door.key === 'LAB').totalDistance, 568);
+  assert.equal(result.find((door) => door.key === 'LAB').totalDistance, 564);
   assert.equal(result.find((door) => door.key === 'NOC').distance, result.find((door) => door.key === 'NOC').totalDistance);
   assert.equal(result.find((door) => door.key === 'FES').distance, result.find((door) => door.key === 'FES').totalDistance);
   assert.equal(getDoorState('72683', doors, 'conductor-1a', null).find((door) => door.key === 'LAB').distance, null);

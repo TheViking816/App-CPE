@@ -4,8 +4,8 @@ import test from "node:test";
 import { specialties } from "../src/censo.js";
 
 const expected = {
-  "pol-trincador": { count: 594, first: "72663", last: "24077" },
-  "pol-trinca-coches": { count: 155, first: "72663", last: "72501" }
+  "pol-trincador": { count: 595, first: "72663", last: "24077" },
+  "pol-trinca-coches": { count: 156, first: "72663", last: "72550" }
 };
 
 for (const [id, values] of Object.entries(expected)) {
