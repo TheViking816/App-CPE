@@ -29,7 +29,7 @@ const row = (label, value) => (
   </div>
 );
 
-export function Story({ months, rate, close, onStart }) {
+export function Story({ ranking, months, rate, close, onStart }) {
   const [s] = useState(() => recapStats(months, rate));
   const [page, setPage] = useState(0);
   const swipeTime = useRef(-Infinity);
@@ -117,12 +117,41 @@ export function Story({ months, rate, close, onStart }) {
               ]
             : []),
           [
+            'Ranking anónimo · 2026',
+            ranking?.position && ranking.count === s.count ? (
+              <>
+                Puesto <strong>{ranking.position}º</strong>
+              </>
+            ) : (
+              'Tu puesto'
+            ),
+            <div className="rc-box" aria-live="polite">
+              {row('Tus jornales', s.count)}
+              {!ranking ? (
+                <p>Calculando tu puesto…</p>
+              ) : ranking.failed || ranking.count !== s.count ? (
+                <p>No se pudo verificar tu puesto. Vuelve a abrir el resumen para actualizarlo.</p>
+              ) : !ranking.position ? (
+                <p>Cuando participe otra cuenta con jornales de 2026, verás tu puesto y el máximo del año.</p>
+              ) : (
+                <>
+                  {row('Participantes', ranking.participants)}
+                  {row('Máximo de 2026', ranking.maximum + ' jornales')}
+                  <p>
+                    Entre las cuentas con jornales de 2026 que han entrado en la app desde enero. Los empates
+                    comparten puesto.
+                  </p>
+                </>
+              )}
+            </div>,
+          ],
+          [
             'Logros de 2026',
             'Tus logros',
             <div className="rc-box">
-              {s.badges.map(([, title, detail], i) => (
+              {s.badges.map(([, icon, title, detail], i) => (
                 <div key={title} className="rc-badge" style={{ animationDelay: i * 0.12 + 's' }}>
-                  <span>✦</span>
+                  <span aria-hidden="true">{icon}</span>
                   <div>
                     <b>{title}</b>
                     {detail}

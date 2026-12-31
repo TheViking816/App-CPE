@@ -18,6 +18,23 @@ export function useRecap(session, ready, reload) {
   const { token, supportAccess } = session;
   const preview = String(session.chapa) === '72683';
   const [phase, setPhase] = useState('');
+  const [ranking, setRanking] = useState(null);
+  const [revision, refreshRanking] = useState(0);
+  useEffect(() => {
+    if (!ready || supportAccess || !['active', 'rehearsal', 'archive'].includes(phase)) return;
+    let live = true;
+    setRanking(null);
+    request(token, 'ranking', phase === 'rehearsal')
+      .then((data) => {
+        if (live) setRanking(data);
+      })
+      .catch(() => {
+        if (live) setRanking({ failed: true });
+      });
+    return () => {
+      live = false;
+    };
+  }, [phase, token, supportAccess, ready, revision]);
   const [open, setOpen] = useState(false);
   const [checked, markChecked] = useState(false);
   const [attempt, retry] = useState(0);
@@ -107,10 +124,12 @@ export function useRecap(session, ready, reload) {
     canReplay: checked || phase === 'archive',
     enabled: !supportAccess && ['active', 'archive', 'rehearsal'].includes(phase),
     open,
+    ranking,
     onStart() {
       track('started');
     },
     replay() {
+      refreshRanking((n) => n + 1);
       track('replay');
       setOpen(true);
     },

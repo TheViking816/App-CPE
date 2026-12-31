@@ -1042,7 +1042,7 @@ function Salary({ session, onSession }) {
         <span>{label}</span>
       </button>)}
     </nav>
-    {recap.open && <Story months={months} rate={irpf} close={recap.close} onStart={recap.onStart} />}
+    {recap.open && <Story ranking={recap.ranking} months={months} rate={irpf} close={recap.close} onStart={recap.onStart} />}
     {recap.showNotices && <EntryNotice key={session.chapa} session={session} onOpenSalary={() => {
       const now = new Date();
       const year = now.getFullYear() - (now.getMonth() < 10 ? 1 : 0);

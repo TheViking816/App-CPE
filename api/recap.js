@@ -33,12 +33,16 @@ async function claim(path) {
 }
 
 async function currentUser(token) {
+  return callRpc(token, 'app_cpe_get_current_user');
+}
+
+async function callRpc(token, name, args = {}) {
   const url = process.env.VITE_SUPABASE_URL?.trim().split(/\s|\\/)[0];
   const apikey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim().split(/\s|\\/)[0];
-  const response = await fetch(new URL('/rest/v1/rpc/app_cpe_get_current_user', url), {
+  const response = await fetch(new URL('/rest/v1/rpc/' + name, url), {
     method: 'POST',
     headers: { apikey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ p_token: token }),
+    body: JSON.stringify({ ...args, p_token: token }),
     signal: AbortSignal.timeout(9000),
   });
   return response.ok ? response.json() : null;
@@ -52,6 +56,9 @@ export default async function handler(req, res) {
       if (!process.env.VITE_SUPABASE_URL || !process.env.VITE_SUPABASE_PUBLISHABLE_KEY)
         return res.status(503).end();
       await exists('preflight/connection');
+      const { countWork, saveScore } = await import('../server/ranking.js');
+      if (countWork({}, [], null, null, 'test') !== 0) return res.status(503).end();
+      await saveScore('preflight/connection', 'test', null);
       return res.status(204).end();
     } catch {
       return res.status(503).end();
@@ -79,6 +86,13 @@ export async function serve(req, res, { currentUser, claim, write, list, now }) 
     const environment = process.env.VERCEL_ENV === 'production' ? 'recap26/' : 'preview26/';
     const prefix = phase === 'rehearsal' ? 'trial-' + environment : environment;
     const root = prefix + user.chapa + '-' + Date.parse(user.createdAt) + '/';
+    if (action === 'ranking') {
+      const { ranking } = await import('../server/ranking.js');
+      return send(
+        200,
+        await ranking({ user, phase, prefix, rpc: (name, args) => callRpc(token, name, args) }),
+      );
+    }
     if (action === 'monitor') {
       if (String(user.chapa) !== '72683') return send(403);
       const blobs = [];

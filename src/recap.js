@@ -33,7 +33,7 @@ export function recapStats(months, rate) {
     counts[Number(date.slice(5, 7)) - 1]++;
     if (!days.has(date)) days.set(date, new Set());
     if (shift) days.get(date).add(shift);
-    if (['02-08', '20-02', '19-01', '18-00'].includes(shift)) nights++;
+    if (shift === '02-08') nights++;
     if (['06-12', '08-14'].includes(shift)) mornings++;
   }
   const doubles = [...days.values()].filter((s) => s.size >= 2).length;
@@ -48,15 +48,15 @@ export function recapStats(months, rate) {
   }
   const ships = frequencies(work.map((r) => r.buque));
   const badges = [
-    [nights >= 10, 'Búho del puerto', nights + ' turnos de tarde-noche o madrugada'],
-    [doubles >= 5, 'Imparable', doubles + ' días con varios turnos'],
-    [ships.length >= 10, 'Lobo de mar', ships.length + ' buques distintos'],
-    [mornings >= 20, 'Madrugador', mornings + ' turnos de mañana'],
-    [longest >= 5, 'En racha', longest + ' días consecutivos'],
-    [counts.every(Boolean), 'Todo el año', 'Jornales en los 12 meses'],
+    [nights >= 10, '🦉', 'Búho del puerto', nights + ' supers de 02 a 08 h'],
+    [doubles >= 5, '💪', 'Imparable', doubles + ' días con varios turnos'],
+    [ships.length >= 10, '🚢', 'Lobo de mar', ships.length + ' buques distintos'],
+    [mornings >= 20, '🌅', 'Madrugador', mornings + ' turnos de mañana'],
+    [longest >= 5, '🔥', 'En racha', longest + ' días consecutivos'],
+    [counts.every(Boolean), '🏆', 'Todo el año', 'Jornales en los 12 meses'],
   ].filter(([earned]) => earned);
   if (!badges.length && work.length)
-    badges.push([true, 'Primer embarque', 'Tu primer jornal registrado en 2026']);
+    badges.push([true, '⚓', 'Primer embarque', 'Tu primer jornal registrado en 2026']);
   const gross = year.reduce((sum, m) => sum + m.total, 0);
   return {
     counts,
