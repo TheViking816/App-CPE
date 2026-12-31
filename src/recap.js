@@ -1,6 +1,6 @@
 import { salaryAmounts } from './manualSalary.js';
 
-export const start = Date.parse('2027-01-01T00:00:00+01:00');
+export const start = Date.parse('2026-12-31T16:37:00+01:00');
 export const monthNames =
   'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split(' ');
 

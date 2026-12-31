@@ -1,5 +1,5 @@
 export function campaign(now) {
-  if (now < Date.parse('2027-01-01T00:00:00+01:00')) return 'waiting';
+  if (now < Date.parse('2026-12-31T16:37:00+01:00')) return 'waiting';
   return now < Date.parse('2028-01-01T00:00:00+01:00') ? 'active' : 'archive';
 }
 

@@ -46,6 +46,9 @@ export function Story({ ranking, months, rate, close, onStart }) {
   const winners = monthNames.filter((_, i) => s.counts[i] === peak);
   const eur = formatEuro;
   const best = s.best;
+  const rankingNotice = ranking?.failed && Date.now() < Date.parse('2027-01-01T00:00:00+01:00')
+    ? <p>Vuelve a abrir tu resumen a partir de las 00:00 del 1 de enero para consultar tu puesto.</p>
+    : null;
   const peakRank = ranking?.peak;
   const peakVerified = best && peakRank?.amount === best.total;
   const concepts = best
@@ -144,7 +147,7 @@ export function Story({ ranking, months, rate, close, onStart }) {
               {row('Tus jornales', s.count)}
               {!ranking ? (
                 <p>Calculando tu puesto…</p>
-              ) : ranking.failed || ranking.count !== s.count ? (
+              ) : rankingNotice ? rankingNotice : ranking.failed || ranking.count !== s.count ? (
                 <p>No se pudo verificar tu puesto. Vuelve a abrir el resumen para actualizarlo.</p>
               ) : !ranking.position ? (
                 <p>Cuando participe otra cuenta con jornales de 2026, verás tu puesto y el máximo del año.</p>
@@ -179,7 +182,7 @@ export function Story({ ranking, months, rate, close, onStart }) {
                       <em>Ranking por mejor jornal</em>
                       {!ranking ? (
                         <p>Calculando tu puesto…</p>
-                      ) : peakVerified ? (
+                      ) : rankingNotice ? rankingNotice : peakVerified ? (
                         <>
                           {row('Tu puesto', peakRank.position + 'º de ' + peakRank.participants)}
                           {row('Máximo de 2026', eur(peakRank.maximum))}

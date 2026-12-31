@@ -4,9 +4,10 @@ import { recapStats, start } from '../src/recap.js';
 import { campaign } from '../server/recap.js';
 import { serve } from '../api/recap.js';
 
-test('Madrid midnight and archive', () => {
-  assert.equal(campaign(Date.parse('2026-12-31T22:59:59Z')), 'waiting');
-  assert.equal(campaign(Date.parse('2026-12-31T23:00:00Z')), 'active');
+test('public launch on December 31 in Madrid and archive', () => {
+  assert.equal(start, Date.parse('2026-12-31T15:37:00Z'));
+  assert.equal(campaign(Date.parse('2026-12-31T15:36:59Z')), 'waiting');
+  assert.equal(campaign(Date.parse('2026-12-31T15:37:00Z')), 'active');
   assert.equal(campaign(Date.parse('2027-12-31T23:00:00Z')), 'archive');
 });
 
@@ -39,7 +40,7 @@ test('excludes paid concepts from shifts, keeps gross and extra withholding', ()
 
 function setup() {
   const files = new Map();
-  return async (action, chapa = '12345', now = start, supportAccess = false) => {
+  return async (action, chapa = '12345', now = start, supportAccess = false, preview = true) => {
     const res = {
       setHeader() {},
       status(code) {
@@ -51,7 +52,7 @@ function setup() {
       },
     };
     const write = (pathname) => files.set(pathname, { pathname, uploadedAt: new Date(now) });
-    return serve({ method: 'POST', body: { token: 'test', action, chapa: '72683', preview: true } }, res, {
+    return serve({ method: 'POST', body: { token: 'test', action, chapa: '72683', preview } }, res, {
       now,
       currentUser: () => ({ chapa, supportAccess, createdAt: '2026-02-01' }),
       claim: (path) => {
@@ -69,7 +70,7 @@ test('monitor access derived from server session, first opening per account', as
   assert.equal((await call('auto', '12345', start - 1)).body.phase, 'waiting');
   assert.equal((await call('monitor')).code, 403);
   assert.equal((await call('monitor', '72683', start, true)).code, 403);
-  await call('visit');
+  assert.equal((await call('visit', '12345', start, false, false)).body.phase, 'active');
   const results = await Promise.all([call('auto'), call('auto')]);
   assert.deepEqual(
     results.map((r) => r.body.show),
