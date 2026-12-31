@@ -1,3 +1,5 @@
+import { Story } from './Recap.jsx';
+import { useRecap, RecapMonitor } from './recapAccess.jsx';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PasswordRecovery, RecoveryEmailSettings } from './PasswordRecovery.jsx';
 import { supabase, loginUser, updateUserPassword, updateUserProfile, refreshCurrentUser, getUserManualPremiums, setUserManualPremium, getUserRelayHours, setUserRelayHour, getUserRemateHours, setUserRemateHours, loadPayrollConfig, updateUserIrpf, trackUsageEvent, trackPageVisit, getUsageMonitor, getUserNotifications, markUserNotificationsRead, canOpenNorayLinks } from './supabaseClient.js';
@@ -267,7 +269,8 @@ function Access({ onAccess }) {
   </section></main>;
 }
 
-function ActivityMonitor({ session }) {
+function ActivityMonitor({ session, recapEnabled }) {
+  const [revision, setRevision] = useState(0);
   const displayLimit = 10;
   const [data, setData] = useState(null);
   const [journalEvents, setJournalEvents] = useState([]);
@@ -283,6 +286,7 @@ function ActivityMonitor({ session }) {
   const [calendarError, setCalendarError] = useState('');
   const [filter, setFilter] = useState('');
   const load = async () => {
+    setRevision(n => n + 1);
     const [usage, journals, calendar, signups, linkOpens] = await Promise.allSettled([
       getUsageMonitor({ token: session.token }),
       rpc('app_cpe_admin_manual_jornal_activity', { p_token: session.token }),
@@ -327,6 +331,7 @@ function ActivityMonitor({ session }) {
     {error && <p className="form-error">{error}</p>}
     <div className="monitor-numbers"><span><strong>{data?.summary?.uniqueUsers ?? '—'}</strong> usuarios</span><span><strong>{data?.summary?.activeNow ?? '—'}</strong> activos</span><span><strong>{pages.reduce((sum, page) => sum + Number(page.views || 0), 0)}</strong> pantallas vistas</span><span><strong>{data?.summary?.logins ?? '—'}</strong> accesos</span></div>
     <input aria-label="Buscar chapa en el monitor" value={filter} onChange={(event) => { setFilter(event.target.value); setRegistrationLimit(10); setPersonalLinkLimit(10); }} placeholder="Buscar chapa" inputMode="numeric" />
+    {recapEnabled && <RecapMonitor token={session.token} filter={filter} refresh={revision} format={registrationTime} />}
     <h3>Pantallas</h3><p>Visitas de las últimas 24 horas. También se muestran las pantallas sin visitas. Tus accesos de administrador y los de soporte no se contabilizan.</p><div className="monitor-pages">{pages.map((page) => <span key={page.page}>{page.page}: <strong>{data ? page.views : '—'}</strong></span>)}</div>
     <h3>Usuarios recientes</h3>
     <div className="table-wrap"><table><thead><tr><th>Chapa</th><th>Última pantalla</th><th>Visitas</th><th>Última actividad</th></tr></thead><tbody>{users.map((user) => <tr key={user.chapa}><td>{user.chapa}</td><td>{user.lastPage || '—'}</td><td>{user.views}</td><td>{time(user.lastSeen)}</td></tr>)}</tbody></table></div>
@@ -514,6 +519,7 @@ function ExchangeSection({ session, section, onSectionChange, onPaidDaysChange }
 }
 
 function Salary({ session, onSession }) {
+  const [historyReady, setHistoryReady] = useState(false);
   const [snapshot, setSnapshot] = useState(null);
   const [manualRows, setManualRows] = useState([]);
   const [extraPaySettings, setExtraPaySettings] = useState({});
@@ -568,6 +574,7 @@ function Salary({ session, onSession }) {
   };
 
   const load = async () => {
+    setHistoryReady(false);
     setLoading(true); setError('');
     try {
       const [oldData, newRows, paidDays, premiumData, rateData, relayData, remateData, pilot, pilotPremiums, upcomingPreview, savedReceptionChoices, savedExtras] = await Promise.all([
@@ -592,6 +599,7 @@ function Salary({ session, onSession }) {
       const salaryData = { ...mergedSalary, payload: { ...mergedSalary?.payload, upcomingAssignments: upcomingRows } };
       setSnapshot(salaryData); setManualRows(newRows || []); setPaidRows(paidDays || []); setPremiums(premiumData || {}); setConfig(rateData); setRelayHours(relayData || {}); setRemateHours(remateData || {});
       await refreshSharedPremiums(salaryData, newRows, rateData, premiumData, relayData, remateData, paidDays).catch(() => {});
+      setHistoryReady(true);
     } catch (reason) { setError(reason.message || 'No se pudieron cargar los datos.'); }
     finally { setLoading(false); }
   };
@@ -772,6 +780,7 @@ function Salary({ session, onSession }) {
   const currentMonthKey = today().slice(0, 7);
   const selectedMonthKey = month || currentMonthKey;
   const months = useMemo(() => withExtraPay(recordedMonths, selectedMonthKey, extraPaySettings), [recordedMonths, selectedMonthKey, extraPaySettings]);
+  const recap = useRecap(session, historyReady && !loading, load);
   const chosen = months.find((item) => item.key === selectedMonthKey) || {
     key: selectedMonthKey,
     label: new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(new Date(Number(selectedMonthKey.slice(0, 4)), Number(selectedMonthKey.slice(5, 7)) - 1, 1)),
@@ -991,12 +1000,12 @@ function Salary({ session, onSession }) {
     </form></section>;
 
   const signOut = () => { disablePushNotifications(session.token).catch(() => {}); localStorage.removeItem(SESSION_KEY); onSession(null); };
-  return <main className="manual-shell visual-shell"><header className="app-header visual-header"><div className="brand"><button className="visual-menu-mark" type="button" aria-label="Abrir menú" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>☰</button><img className="brand-logo" src={appLogo} alt="Centro Portuario de Empleo de Valencia" /><strong>App CPE</strong></div><div className="header-actions"><span>Chapa {session.chapa}</span><button type="button" className={`header-notifications${unreadCount ? ' is-unread' : ''}`} aria-label={`Novedades${unreadCount ? `, ${unreadCount} sin leer` : ''}`} onClick={() => navigate('novedades')}><Bell size={20} />{unreadCount > 0 && <b>{unreadCount}</b>}</button>{session.chapa === '72683' && <button className={tab === 'monitor' ? 'selected' : ''} onClick={() => navigate(tab === 'monitor' ? 'sueldometro' : 'monitor')}>{tab === 'monitor' ? 'Sueldómetro' : 'Monitor'}</button>}<button className="header-signout" onClick={signOut}>Salir</button></div>{menuOpen && <ManualSideMenu tab={tab} isAdmin={isAdmin} showContracting={contractingEnabled} navigate={navigate} onClose={() => setMenuOpen(false)} onLogout={signOut} onDeleteAccount={() => { setMenuOpen(false); setDeleteAccountOpen(true); }} />}</header><div className="visual-content">
+  return <main className="manual-shell visual-shell"><header className="app-header visual-header"><div className="brand"><button className="visual-menu-mark" type="button" aria-label="Abrir menú" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>☰</button><img className="brand-logo" src={appLogo} alt="Centro Portuario de Empleo de Valencia" /><strong>App CPE</strong></div><div className="header-actions"><span>Chapa {session.chapa}</span><button type="button" className={`header-notifications${unreadCount ? ' is-unread' : ''}`} aria-label={`Novedades${unreadCount ? `, ${unreadCount} sin leer` : ''}`} onClick={() => navigate('novedades')}><Bell size={20} />{unreadCount > 0 && <b>{unreadCount}</b>}</button>{session.chapa === '72683' && <button className={tab === 'monitor' && isAdmin ? 'selected' : ''} onClick={() => navigate(tab === 'monitor' && isAdmin ? 'sueldometro' : 'monitor')}>{tab === 'monitor' && isAdmin ? 'Sueldómetro' : 'Monitor'}</button>}<button className="header-signout" onClick={signOut}>Salir</button></div>{menuOpen && <ManualSideMenu tab={tab} isAdmin={isAdmin} showContracting={contractingEnabled} navigate={navigate} onClose={() => setMenuOpen(false)} onLogout={signOut} onDeleteAccount={() => { setMenuOpen(false); setDeleteAccountOpen(true); }} />}</header><div className="visual-content">
     {false && portalLinkStatus?.portalPasswordIncorrect && <div className="portal-password-warning portal-password-global-notice" role="alert"><p><strong>Contraseña del portal incorrecta.</strong> Revisa los datos en «Vincular portal» e introduce la contraseña de acceso al portal de SEVASA</p><button type="button" className="primary" onClick={() => { sessionStorage.setItem('app-cpe-open-portal-link', '1'); navigate('perfil'); window.dispatchEvent(new Event('app-cpe-open-portal-link')); }}>Vincular portal</button></div>}
     {false && portalLinkStatus?.premiumKeyIncorrect && <div className="portal-password-warning portal-password-global-notice" role="alert"><p><strong>La clave de primas guardada ya no funciona.</strong> Introduce tu clave actual en «Vincular portal» para volver a cargar las primas automáticamente.</p><button type="button" className="primary" onClick={() => { sessionStorage.setItem('app-cpe-open-portal-link', 'premium'); navigate('perfil'); window.dispatchEvent(new Event('app-cpe-open-portal-link')); }}>Actualizar clave de primas</button></div>}
     {tab === 'perfil' ? <ProfileSettings session={session} onSession={onSession} />
       : tab === 'cuenta' ? <PasswordSettings session={session} />
-      : tab === 'monitor' ? <SectionPage eyebrow="ADMINISTRACIÓN" title="Monitor"><ActivityMonitor session={session} /></SectionPage>
+      : tab === 'monitor' && isAdmin ? <SectionPage eyebrow="ADMINISTRACIÓN" title="Monitor"><ActivityMonitor session={session} recapEnabled={recap.enabled} /></SectionPage>
       : tab === 'contratacion' && contractingEnabled ? <div className="contracting-page"><section className="visual-page-heading"><div><span>INICIO</span><h1>Mi contratación</h1></div>{personalLinkAvailable && <div className="personal-portal-actions"><PersonalPortalLinkForm token={session.token} section="donde-voy" label="Abrir mi contratación" /></div>}</section>{portalLinkStatus && !portalLinkStatus.hasPortalPassword && !personalLinkAvailable && <div className="salary-link-notice" role="note"><span>Vincula la app con el portal para consultar tu contratación y tus próximos jornales.</span><button type="button" onClick={() => { sessionStorage.setItem('app-cpe-open-portal-link', '1'); navigate('perfil'); window.dispatchEvent(new Event('app-cpe-open-portal-link')); }}>Vincular portal</button></div>}<UpcomingAssignments session={session} snapshot={snapshot} /><ManualOperationalSnapshots view="distancias" session={session} onSession={onSession} /></div>
       : tab === 'tablon' ? <SectionPage eyebrow="CONTRATACIÓN COMPLETA" title="Tablón general" className="board-section-page" headingActions={<PersonalNoraySectionLink session={session} section="jornada-contratada" label="Contratación" className="personal-portal-link" />}><GeneralBoard chapa={session.chapa} supabaseOnly showHeading={false} /></SectionPage>
       : (tab === 'puertas' || tab === 'chapero') ? <ManualOperationalSnapshots view={tab} session={session} onSession={onSession} hideDistanceSummary={contractingEnabled} />
@@ -1013,6 +1022,7 @@ function Salary({ session, onSession }) {
       <div className="paid-day-rate"><span>Importe del día</span><strong>{formatEuro(paidForm.concept_type === 'VA' ? VACATION_DAY_RATE : paidForm.concept_type === 'FM' ? TRAINING_DAY_RATE : paidForm.concept_type === 'VP' ? PAID_LEAVE_DAY_RATE : paidForm.concept_type === 'RS' ? UNION_LEAVE_DAY_RATE : MONITOR_DAY_RATE)}</strong></div>
       <div className="form-actions"><button type="button" disabled={busy} onClick={() => setShowPaidForm(false)}>Cancelar</button><button className="primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar día'}</button></div>
     </form></section></ManualEditorDialog>}
+    {recap.enabled && recap.canReplay && historyReady && !loading && <button className="recap-replay" onClick={recap.replay}>✦ Volver a ver mi 2026 →</button>}
     {loading ? <section className="manual-panel"><p>Cargando tu historial…</p></section> : <ManualSalaryDashboard onSaveExtraPay={saveExtraPay} months={months} monthChoices={monthChoices} chosen={chosen} period={period} onPeriodChange={setPeriod} onMonthChange={setMonth} onRefresh={load} irpf={irpf} onIrpfChange={setIrpf} onIrpfSave={() => saveIrpf({ preventDefault() {} })} busy={busy} onImport={() => { setShowImport(true); setShowForm(false); setShowPaidForm(false); setError(''); setNotice(''); }} onAdd={() => { setForm(blank()); setShowForm(true); setShowImport(false); setShowPaidForm(false); setError(''); setNotice(''); }} onAddPaidDay={() => { setPaidForm({ id: null, work_date: today(), concept_type: 'VA' }); setShowPaidForm(true); setShowImport(false); setShowForm(false); setError(''); setNotice(''); }} portalAction={(personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable) && <div className="personal-portal-actions">{personalLinkAvailable && !contractingEnabled && <PersonalPortalLinkForm token={session.token} section="donde-voy" label="Mi contratación" />}{(personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable) && <PersonalPortalLinkForm token={session.token} section="jornales" label="Jornales y primas" />}{(personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable) && <PersonalPortalLinkForm token={session.token} section="situacion-trabajador" label="Jornada flexible" />}{doblesLinkAvailable && <PersonalPortalLinkForm token={session.token} section="dobles" label="Solicitar dobles y HS" />}</div>}>
       {selected.items.some((item) => item.payroll.receptionPending) && <p className="manual-reception-notice" role="status">Total provisional: abre los jornales señalados e indica si hay recepción y entrega.</p>}
       {!selected.items.length && chosen.extraPay != null && selected.showExtra ? null : !selected.items.length ? <div className="empty"><strong>No hay jornales en este periodo.</strong><p>Elige otra quincena o un mes del historial.</p></div> : <div className="portal-jornales-list">{selected.items.map((item, index) => <JornalCard key={`${item.source}-${item.id || item.payroll.manualPremiumKey || item.payroll.date}-${index}`} item={item} onOpen={setSelectedDetail} />)}</div>}
@@ -1032,14 +1042,15 @@ function Salary({ session, onSession }) {
         <span>{label}</span>
       </button>)}
     </nav>
-    <EntryNotice key={session.chapa} session={session} onOpenSalary={() => {
+    {recap.open && <Story months={months} rate={irpf} close={recap.close} onStart={recap.onStart} />}
+    {recap.showNotices && <EntryNotice key={session.chapa} session={session} onOpenSalary={() => {
       const now = new Date();
       const year = now.getFullYear() - (now.getMonth() < 10 ? 1 : 0);
       setMonth(`${year}-11`);
       setPeriod('second');
       navigate('sueldometro');
     }}
-      linksAvailable={personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable} />
+      linksAvailable={personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable} />}
     {deleteAccountOpen && <DeleteAccountDialog session={session} onClose={() => setDeleteAccountOpen(false)} onDeleted={() => { localStorage.removeItem(SESSION_KEY); onSession(null); }} />}
   </main>;
 }

@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.109.0",
+    "@vercel/blob": "^3.0.1",
     "@vitejs/plugin-react": "^4.3.4",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",

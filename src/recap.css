@@ -1,0 +1,369 @@
+dialog.recap {
+  background: transparent;
+  padding: 0;
+  border: 0;
+  margin: auto;
+  max-width: 100vw;
+  max-height: 100dvh;
+  width: min(430px, 100%);
+  color: white;
+}
+dialog.recap::backdrop {
+  background: #03172cdc;
+}
+body:has(dialog.recap[open]) {
+  overflow: hidden;
+}
+.recap .rc-stage {
+  & {
+    width: min(100%, 430px);
+    height: min(100dvh, 875px);
+    max-height: 100dvh;
+    overflow-y: auto;
+    background: linear-gradient(165deg, #03152e 10%, #093862 54%, #167d95 80%);
+    position: relative;
+    overflow-x: hidden;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    padding: max(18px, env(safe-area-inset-top)) 24px max(16px, env(safe-area-inset-bottom));
+    touch-action: pan-y;
+    color: white;
+    font:
+      16px/1.4 'Segoe UI',
+      sans-serif;
+  }
+  @media (min-width: 500px) {
+    & {
+      border-radius: 34px;
+      box-shadow: 0 18px 56px #06223f44;
+    }
+  }
+  .rc-head,
+  .rc-progress,
+  .rc-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+  }
+  .rc-progress i {
+    height: 4px;
+    background: #ffffff35;
+    flex: 1;
+    border-radius: 4px;
+  }
+  .rc-progress i.on {
+    background: #65f4d7;
+  }
+  .rc-head {
+    font-weight: 750;
+    margin: 10px 0;
+  }
+  button {
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    border: none;
+    min-height: 44px;
+  }
+  .rc-head button {
+    font-size: 26px;
+    width: 44px;
+  }
+  small,
+  em {
+    font:
+      700 11px/1.4 'Segoe UI',
+      sans-serif;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: #7ff6db;
+  }
+  small {
+    color: #c3d8e9;
+    letter-spacing: 1px;
+    font-size: 10px;
+  }
+  .rc-slide {
+    margin-top: clamp(4px, 4vh, 42px);
+    animation: rc-enter 0.55s both;
+  }
+  h1 {
+    font-size: clamp(36px, 6.1vh, 54px);
+    line-height: 1.02;
+    letter-spacing: -0.055em;
+    margin: 12px 0 16px;
+  }
+  strong {
+    font-size: clamp(74px, 13vh, 112px);
+    letter-spacing: -0.07em;
+    display: block;
+    line-height: 1.05;
+    color: #7ff6db;
+  }
+  p {
+    color: #daebf9;
+    margin: 12px 0;
+    font-size: 17px;
+    max-width: 330px;
+  }
+  .rc-foot {
+    margin-top: auto;
+    text-align: center;
+  }
+  .rc-next {
+    background: #65f4d7;
+    border-radius: 18px;
+    color: #062742;
+    font-weight: 750;
+    flex: 1;
+    height: 54px;
+  }
+  .rc-prev {
+    font-size: 23px;
+    width: 50px;
+  }
+  .rc-foot small {
+    display: block;
+    margin-top: 12px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    text-transform: none;
+  }
+  svg {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 52%;
+    z-index: -2;
+  }
+  &.inner svg {
+    height: 33%;
+  }
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .ship {
+    animation: rc-sail 19s ease-in-out infinite alternate;
+  }
+  .hook {
+    animation: rc-lift 5s ease-in-out infinite alternate;
+  }
+  .water {
+    animation: rc-wave 3s ease-in-out infinite alternate;
+  }
+  .rc-box {
+    background: #052441ed;
+    border: 1px solid #ffffff25;
+    border-radius: 22px;
+    padding: 18px;
+    margin-top: 18px;
+  }
+  .rc-box .rc-row {
+    padding: 10px 0;
+    font-size: 15px;
+  }
+  .rc-box .rc-row + .rc-row {
+    border-top: 1px solid #ffffff20;
+  }
+  b {
+    color: #87ffe1;
+    font-size: 18px;
+  }
+  .rc-bars {
+    height: clamp(105px, 19vh, 175px);
+    display: flex;
+    gap: 5px;
+    align-items: end;
+    margin: 26px 0 25px;
+  }
+  .rc-bars i {
+    flex: 1;
+    background: #407699;
+    border-radius: 6px;
+    transform-origin: bottom;
+    animation: rc-grow 0.65s both;
+    position: relative;
+    text-align: center;
+    font: 12px 'Segoe UI';
+  }
+  i span {
+    position: absolute;
+    bottom: -21px;
+    left: 0;
+    right: 0;
+  }
+  .rc-bars i.best {
+    background: #66f3d9;
+  }
+  i u {
+    position: absolute;
+    top: -23px;
+    left: 0;
+    right: 0;
+    text-decoration: none;
+    color: #80ffe4;
+    font-weight: bold;
+  }
+  .rc-reveal {
+    color: #82ffe3;
+    width: 100%;
+    font-weight: bold;
+  }
+  .rc-box p {
+    font-size: 14px;
+  }
+  @keyframes rc-enter {
+    from {
+      transform: translateY(25px);
+      opacity: 0;
+    }
+  }
+  @keyframes rc-grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes rc-sail {
+    from {
+      transform: translateX(-42px);
+    }
+    to {
+      transform: translateX(54px);
+    }
+  }
+  @keyframes rc-lift {
+    to {
+      transform: translateY(-46px);
+    }
+  }
+  @keyframes rc-wave {
+    to {
+      transform: translateX(16px);
+      opacity: 0.5;
+    }
+  }
+  @media (max-height: 730px) {
+    .rc-slide {
+      margin-top: 0;
+    }
+    .rc-head {
+      margin: 2px 0;
+    }
+    h1 {
+      font-size: 34px;
+      margin: 6px 0;
+    }
+    .rc-box {
+      margin-top: 8px;
+      padding: 12px;
+    }
+    .rc-box .rc-row {
+      padding: 6px 0;
+    }
+    p {
+      font-size: 15px;
+      margin: 7px 0;
+    }
+    &.inner svg {
+      height: 27%;
+    }
+    strong {
+      font-size: 70px;
+    }
+  }
+  @media (max-height: 560px) {
+    & {
+      height: 100dvh;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation: none !important;
+    }
+  }
+
+  & {
+    box-sizing: border-box;
+  }
+  & .rc-head button,
+  & .rc-reveal,
+  & .rc-prev {
+    background: transparent;
+  }
+  & .rc-slide {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  & .rc-box {
+    text-align: left;
+  }
+  & .rc-row b {
+    text-align: right;
+    max-width: 60%;
+  }
+  & .rc-foot {
+    padding-top: 12px;
+  }
+  & .rc-badge {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 0;
+    animation: rc-enter 0.55s both;
+  }
+  & .rc-badge span {
+    font-size: 25px;
+    color: #ffcd72;
+  }
+  & .rc-badge div {
+    font-size: 14px;
+  }
+  & .rc-badge b {
+    display: block;
+  }
+  & .rc-compact h1 {
+    font-size: 34px;
+  }
+  & .rc-compact .rc-box {
+    margin-top: 8px;
+    padding: 12px 16px;
+  }
+  & .rc-compact .rc-row {
+    padding: 5px 0;
+  }
+  & .rc-compact p {
+    margin: 6px 0;
+  }
+}
+button.recap-replay {
+  background: linear-gradient(120deg, #072648, #095e77);
+  color: #89ffe3;
+  font-weight: 750;
+  border: none;
+  padding: 14px 18px;
+  border-radius: 16px;
+  width: 100%;
+  margin: 8px 0;
+  cursor: pointer;
+}
+
+.recap-report table {
+  min-width: 780px;
+  width: 100%;
+  text-align: left;
+}
+.recap-report th,
+.recap-report td {
+  padding: 9px 5px;
+  font-size: 13px;
+  border-bottom: 1px solid #d5e0e8;
+}
