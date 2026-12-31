@@ -56,9 +56,6 @@ export default async function handler(req, res) {
       if (!process.env.VITE_SUPABASE_URL || !process.env.VITE_SUPABASE_PUBLISHABLE_KEY)
         return res.status(503).end();
       await exists('preflight/connection');
-      const { countWork, saveScore } = await import('../server/ranking.js');
-      if (countWork({}, [], null, null, 'test') !== 0) return res.status(503).end();
-      await saveScore('preflight/connection', 'test', null);
       return res.status(204).end();
     } catch {
       return res.status(503).end();
@@ -67,7 +64,18 @@ export default async function handler(req, res) {
   return serve(req, res, { currentUser, claim, write, list, now: Date.now() });
 }
 
-export async function serve(req, res, { currentUser, claim, write, list, now }) {
+export async function serve(
+  req,
+  res,
+  {
+    currentUser,
+    claim,
+    write,
+    list,
+    now,
+    rankForSession = (token) => callRpc(token, 'app_cpe_recap_rank_2026'),
+  },
+) {
   res.setHeader('Cache-Control', 'private, no-store');
   const send = (status, data = {}) => res.status(status).json(data);
   if (req.method !== 'POST') return send(405);
@@ -87,11 +95,10 @@ export async function serve(req, res, { currentUser, claim, write, list, now }) 
     const prefix = phase === 'rehearsal' ? 'trial-' + environment : environment;
     const root = prefix + user.chapa + '-' + Date.parse(user.createdAt) + '/';
     if (action === 'ranking') {
-      const { ranking } = await import('../server/ranking.js');
-      return send(
-        200,
-        await ranking({ user, phase, prefix, rpc: (name, args) => callRpc(token, name, args) }),
-      );
+      const result = await rankForSession(token);
+      if (!result || !Number.isInteger(result.count)) return send(503);
+      const { count, position, participants, maximum } = result;
+      return send(200, { count, position, participants, maximum });
     }
     if (action === 'monitor') {
       if (String(user.chapa) !== '72683') return send(403);

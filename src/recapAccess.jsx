@@ -18,10 +18,11 @@ export function useRecap(session, ready, reload) {
   const { token, supportAccess } = session;
   const preview = String(session.chapa) === '72683';
   const [phase, setPhase] = useState('');
+  const [open, setOpen] = useState(false);
   const [ranking, setRanking] = useState(null);
   const [revision, refreshRanking] = useState(0);
   useEffect(() => {
-    if (!ready || supportAccess || !['active', 'rehearsal', 'archive'].includes(phase)) return;
+    if (!open || !ready || supportAccess || !['active', 'rehearsal', 'archive'].includes(phase)) return;
     let live = true;
     setRanking(null);
     request(token, 'ranking', phase === 'rehearsal')
@@ -34,8 +35,8 @@ export function useRecap(session, ready, reload) {
     return () => {
       live = false;
     };
-  }, [phase, token, supportAccess, ready, revision]);
-  const [open, setOpen] = useState(false);
+  }, [phase, token, supportAccess, ready, revision, open]);
+
   const [checked, markChecked] = useState(false);
   const [attempt, retry] = useState(0);
   const claims = useRef(null);

@@ -138,8 +138,7 @@ export function Story({ ranking, months, rate, close, onStart }) {
                   {row('Participantes', ranking.participants)}
                   {row('Máximo de 2026', ranking.maximum + ' jornales')}
                   <p>
-                    Entre las cuentas con jornales de 2026 que han entrado en la app desde enero. Los empates
-                    comparten puesto.
+                    Incluye todas las cuentas con jornales registrados en 2026. Los empates comparten puesto.
                   </p>
                 </>
               )}

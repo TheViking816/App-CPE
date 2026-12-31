@@ -102,7 +102,6 @@ test('only the verified owner can rehearse, with independent January access and 
   assert.equal((await call('auto', '72683')).body.show, true);
   assert.equal((await call('auto', '12345')).body.show, true);
 });
-import { countWork, standing, saveScore } from '../server/ranking.js';
 
 test('owl requires ten 02-08 shifts regardless of other evening/night shifts', () => {
   const score = (n) =>
@@ -124,47 +123,56 @@ test('owl requires ten 02-08 shifts regardless of other evening/night shifts', (
   );
   assert.equal(score(10).find((b) => b[1] === '🦉')[3], '10 supers de 02 a 08 h');
 });
-test('anonymous position uses competition ranking and ignores zero totals', () => {
-  const scores = { a: 21, b: 15, c: 15, d: 7, e: 0 };
-  assert.deepEqual(standing(scores, 'b'), { position: 2, count: 15, maximum: 21, participants: 4 });
-  assert.equal(standing(scores, 'd').position, 4);
-  assert.deepEqual(standing({ a: 5 }, 'a'), { count: 5, participants: 1 });
-});
-test('server counts only 2026 and deduplicates a personal import', () => {
-  const manual = ['2026-02-01', '2026-02-02', '2027-01-01'].map((work_date) => ({
-    work_date,
-    shift: '02-08',
-    worker_group: 'I',
-    specialty: 'ESTIBADOR',
-  }));
-  const pilot = {
-    schemaVersion: 1,
-    chapa: '12345',
-    journals: {
-      year: 2026,
-      month: 2,
-      rows: [
-        { dia: 1, jornada: '02-08', especialidad: 'ESTIBADOR' },
-        { dia: 3, jornada: '02-08', especialidad: 'ESTIBADOR' },
-      ],
+
+test('ranking is session scoped and only exposes the four anonymous metrics', async () => {
+  const response = {
+    setHeader() {},
+    status(code) {
+      this.code = code;
+      return this;
+    },
+    json(body) {
+      return body;
     },
   };
-  assert.equal(countWork({}, manual, pilot, null, '12345'), 3);
-  assert.equal(countWork({}, manual, pilot, null, '54321'), 2);
+  const metrics = { count: 20, participants: 54, maximum: 341, position: 23 };
+  const query = (chapa, now, supportAccess = false) =>
+    serve(
+      {
+        method: 'POST',
+        body: { token: 'session', action: 'ranking', preview: true, chapa: '72683', score: 900 },
+      },
+      response,
+      {
+        now,
+        currentUser: () => ({ chapa, supportAccess }),
+        rankForSession: (token) => {
+          assert.equal(token, 'session');
+          return { ...metrics, chapa: '12345', name: 'private' };
+        },
+      },
+    );
+  assert.equal((await query('12345', start - 1)).phase, 'waiting');
+  assert.deepEqual(await query('72683', start - 1), metrics);
+  assert.deepEqual(await query('12345', start), metrics);
+  await query('72683', start, true);
+  assert.equal(response.code, 403);
 });
-test('ranking retries a concurrent write and replaces a corrected score', async () => {
-  let values = null;
-  const read = async () => (values ? { stream: JSON.stringify(values), blob: { etag: 'test' } } : null);
-  const write = async (_, body, options) => {
-    if (!values) {
-      values = { other: 30 };
-      throw new Error('conflict');
-    }
-    assert.equal(options.ifMatch, 'test');
-    values = JSON.parse(body);
+test('failed database calculation is never presented as a rank', async () => {
+  const response = {
+    setHeader() {},
+    status(code) {
+      this.code = code;
+      return this;
+    },
+    json() {
+      return this.code;
+    },
   };
-  const save = (count) => saveScore('scores', 'me', count, read, write);
-  assert.equal((await save(10)).position, 2);
-  assert.equal((await save(31)).position, 1);
-  assert.equal((await save(0)).participants, 1);
+  const result = await serve({ method: 'POST', body: { token: 'session', action: 'ranking' } }, response, {
+    now: start,
+    currentUser: () => ({ chapa: '12345' }),
+    rankForSession: () => null,
+  });
+  assert.equal(result, 503);
 });
