@@ -32,7 +32,7 @@ const row = (label, value) => (
 export function Story({ months, rate, close, onStart }) {
   const [s] = useState(() => recapStats(months, rate));
   const [page, setPage] = useState(0);
-  const [visible, reveal] = useState(false);
+  const swipeTime = useRef(-Infinity);
   const modal = useRef(null),
     touch = useRef(null);
   useEffect(() => {
@@ -42,11 +42,11 @@ export function Story({ months, rate, close, onStart }) {
   }, []);
   const peak = Math.max(...s.counts);
   const winners = monthNames.filter((_, i) => s.counts[i] === peak);
-  const eur = (value) => (visible ? formatEuro(value) : '•• ••• €');
+  const eur = formatEuro;
   const screens = [
     [
       'App-CPE · Especial 2026',
-      new Date().getFullYear() === 2027 ? '¡Feliz 2027!' : 'Tu año en el puerto',
+      new Date().getFullYear() <= 2027 ? '¡Feliz 2027!' : 'Tu año en el puerto',
       <p>
         {s.populated
           ? 'Así fue tu 2026 en el puerto según lo que guardaste en el Sueldómetro.'
@@ -148,9 +148,6 @@ export function Story({ months, rate, close, onStart }) {
                 {s.populated} de 12 meses con registros.
                 {s.pending > 0 ? ' Primas pendientes: ' + s.pending + '.' : ''}
               </p>
-              <button className="rc-reveal" onClick={() => reveal(!visible)}>
-                {visible ? 'Ocultar' : 'Mostrar'} importes
-              </button>
             </div>,
           ],
           [
@@ -172,7 +169,7 @@ export function Story({ months, rate, close, onStart }) {
       started.current = true;
       onStart();
     }
-    reveal(false);
+
     setPage(n);
     modal.current.querySelector('.rc-stage').scrollTop = 0;
   }
@@ -192,6 +189,11 @@ export function Story({ months, rate, close, onStart }) {
     >
       <div
         className={'rc-stage' + (page && !last ? ' inner' : '')}
+        onClick={(e) => {
+          if (e.target.closest('button') || performance.now() - swipeTime.current < 400) return;
+          const { left, width } = e.currentTarget.getBoundingClientRect();
+          if (e.clientX > left + width / 2) go(page + 1);
+        }}
         onTouchStart={(e) => {
           touch.current = e.touches[0];
         }}
@@ -199,8 +201,10 @@ export function Story({ months, rate, close, onStart }) {
           const t = touch.current;
           if (!t) return;
           const dx = t.clientX - e.changedTouches[0].clientX;
-          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(t.clientY - e.changedTouches[0].clientY))
+          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(t.clientY - e.changedTouches[0].clientY)) {
+            swipeTime.current = performance.now();
             go(page + Math.sign(dx));
+          }
         }}
       >
         <div className="rc-progress">

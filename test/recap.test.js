@@ -51,7 +51,7 @@ function setup() {
       },
     };
     const write = (pathname) => files.set(pathname, { pathname, uploadedAt: new Date(now) });
-    return serve({ method: 'POST', body: { token: 'test', action, chapa: '72683' } }, res, {
+    return serve({ method: 'POST', body: { token: 'test', action, chapa: '72683', preview: true } }, res, {
       now,
       currentUser: () => ({ chapa, supportAccess, createdAt: '2026-02-01' }),
       claim: (path) => {
@@ -60,7 +60,7 @@ function setup() {
         return true;
       },
       write,
-      list: () => ({ blobs: [...files.values()] }),
+      list: ({ prefix }) => ({ blobs: [...files.values()].filter((b) => b.pathname.startsWith(prefix)) }),
     });
   };
 }
@@ -87,4 +87,18 @@ test('monitor access derived from server session, first opening per account', as
   assert.equal(rows[0].views, 2);
   assert.ok(rows[0].started && rows[0].closed && rows[0].completed);
   assert.equal(Date.parse(rows[0].last) - Date.parse(rows[0].first), 5000);
+});
+
+test('only the verified owner can rehearse, with independent January access and monitor', async () => {
+  const call = setup();
+  const early = (action) => call(action, '72683', start - 1);
+  assert.equal((await call('auto', '72683', start - 1, true)).code, 403);
+  assert.equal((await call('visit', '12345', start - 1)).body.phase, 'waiting');
+  assert.equal((await early('visit')).body.phase, 'rehearsal');
+  assert.equal((await early('auto')).body.show, true);
+  assert.equal((await early('auto')).body.show, false);
+  assert.equal((await early('monitor')).body.rows.length, 1);
+  assert.equal((await call('monitor', '72683')).body.rows.length, 0);
+  assert.equal((await call('auto', '72683')).body.show, true);
+  assert.equal((await call('auto', '12345')).body.show, true);
 });

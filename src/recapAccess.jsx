@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { start } from './recap.js';
 
-async function request(token, action) {
+async function request(token, action, preview = false) {
   const res = await fetch('/api/recap', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token, action }),
+    body: JSON.stringify({ token, action, preview }),
     cache: 'no-store',
     keepalive: true,
     signal: AbortSignal.timeout?.(20000),
@@ -16,6 +16,7 @@ async function request(token, action) {
 
 export function useRecap(session, ready, reload) {
   const { token, supportAccess } = session;
+  const preview = String(session.chapa) === '72683';
   const [phase, setPhase] = useState('');
   const [open, setOpen] = useState(false);
   const [checked, markChecked] = useState(false);
@@ -34,15 +35,19 @@ export function useRecap(session, ready, reload) {
       clearTimeout(timer);
       busy = true;
       try {
-        const data = await request(token, 'visit');
+        const data = await request(token, 'visit', preview);
         if (disposed) return;
-        if (data.phase === 'waiting') {
+        if (data.phase === 'waiting' || data.phase === 'rehearsal') {
           waiting = true;
-          setPhase('waiting');
+          setPhase(data.phase);
           timer = setTimeout(visit, Math.min(2147483000, Math.max(500, start - data.now + 500)));
         } else {
           if (waiting) {
             waiting = false;
+            claims.current = null;
+            setOpen(false);
+            markChecked(false);
+            setPhase('');
             await reloadRef.current();
           }
           if (!disposed) setPhase(data.phase);
@@ -63,15 +68,15 @@ export function useRecap(session, ready, reload) {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', visit);
     };
-  }, [token, supportAccess]);
+  }, [token, supportAccess, preview]);
 
   useEffect(() => {
-    if (phase !== 'active' || !ready || supportAccess) return;
+    if (!['active', 'rehearsal'].includes(phase) || !ready || supportAccess) return;
     let disposed = false,
       timer;
     const check = () => {
       if (document.hidden || disposed) return;
-      if (!claims.current) claims.current = request(token, 'auto');
+      if (!claims.current) claims.current = request(token, 'auto', phase === 'rehearsal');
       claims.current
         .then((data) => {
           if (!disposed) {
@@ -94,12 +99,13 @@ export function useRecap(session, ready, reload) {
     };
   }, [phase, ready, token, supportAccess, attempt]);
   function track(action) {
-    if (phase === 'active') request(token, action).catch(() => {});
+    if (['active', 'rehearsal'].includes(phase))
+      request(token, action, phase === 'rehearsal').catch(() => {});
   }
   return {
     showNotices: supportAccess || phase === 'waiting',
     canReplay: checked || phase === 'archive',
-    enabled: !supportAccess && ['active', 'archive'].includes(phase),
+    enabled: !supportAccess && ['active', 'archive', 'rehearsal'].includes(phase),
     open,
     onStart() {
       track('started');
@@ -123,7 +129,7 @@ export function RecapMonitor({ token, filter, refresh, format }) {
   useEffect(() => {
     let live = true;
     fail(false);
-    request(token, 'monitor')
+    request(token, 'monitor', true)
       .then((data) => {
         if (live) set(data.rows);
       })

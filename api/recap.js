@@ -65,14 +65,19 @@ export async function serve(req, res, { currentUser, claim, write, list, now }) 
   const send = (status, data = {}) => res.status(status).json(data);
   if (req.method !== 'POST') return send(405);
 
-  const phase = campaign(now);
-  if (phase === 'waiting') return send(200, { phase, now });
+  let phase = campaign(now);
+  if (phase === 'waiting' && req.body?.preview !== true) return send(200, { phase, now });
   const { action, token } = req.body || {};
   if (typeof token !== 'string' || !token || token.length > 1024) return send(401);
   try {
     const user = await currentUser(token);
     if (!user || user.supportAccess || !/^\d{1,12}$/.test(user.chapa)) return send(403);
-    const prefix = process.env.VERCEL_ENV === 'production' ? 'recap26/' : 'preview26/';
+    if (phase === 'waiting') {
+      if (String(user.chapa) !== '72683') return send(200, { phase, now });
+      phase = 'rehearsal';
+    }
+    const environment = process.env.VERCEL_ENV === 'production' ? 'recap26/' : 'preview26/';
+    const prefix = phase === 'rehearsal' ? 'trial-' + environment : environment;
     const root = prefix + user.chapa + '-' + Date.parse(user.createdAt) + '/';
     if (action === 'monitor') {
       if (String(user.chapa) !== '72683') return send(403);
@@ -89,7 +94,7 @@ export async function serve(req, res, { currentUser, claim, write, list, now }) 
     if (action === 'visit') {
       const first = await claim(root + 'first');
       if (!first) await write(root + 'last');
-      return send(200, { phase });
+      return send(200, { phase, now });
     }
     if (action === 'auto') return send(200, { phase, show: await claim(root + 'auto') });
     if (action === 'replay') {
