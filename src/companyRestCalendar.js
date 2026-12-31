@@ -114,7 +114,7 @@ const COMPANY_REST_2027 = {
 };
 
 // BOE-A-2026-21254 (Comunitat Valenciana) and the València city council's two local holidays.
-const VALENCIA_HOLIDAYS_2027 = new Set([
+export const VALENCIA_HOLIDAYS_2027 = new Set([
   '2027-01-01', '2027-01-06', '2027-01-22', '2027-03-19', '2027-03-26', '2027-03-29',
   '2027-04-05', '2027-05-01', '2027-10-09', '2027-10-12', '2027-11-01',
   '2027-12-06', '2027-12-08', '2027-12-25'

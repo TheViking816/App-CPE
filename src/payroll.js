@@ -1,13 +1,30 @@
+import { VALENCIA_HOLIDAYS_2027 } from "./companyRestCalendar.js";
 import REMATE_SALARY_DATA from "../assets/remates-salariales.json" with { type: "json" };
 import MANUAL_PREMIUM_RATES from "../assets/manual-premium-rates.json" with { type: "json" };
 import { canonicalPortalPart, normalizeReservePortalRow } from "./portalRowIdentity.js";
 
-const VALENCIA_HOLIDAYS_2026 = new Set([
+const PORT_HOLIDAYS_2027 = [...VALENCIA_HOLIDAYS_2027, "2027-07-16"];
+const DEFAULT_HOLIDAYS = new Set([
   "2026-01-01", "2026-01-06", "2026-01-22", "2026-03-19", "2026-04-03",
   "2026-04-06", "2026-04-13", "2026-05-01", "2026-06-24", "2026-07-16",
   "2026-08-15", "2026-10-09", "2026-10-12", "2026-11-01", "2026-12-06",
-  "2026-12-08", "2026-12-25"
+  "2026-12-08", "2026-12-25",
+  ...PORT_HOLIDAYS_2027
 ]);
+
+function payrollHolidays(config) {
+  if (!config?.holidays) return DEFAULT_HOLIDAYS;
+  const dates = new Set();
+  let configured2027 = false;
+  for (const row of config.holidays) {
+    const date = row.holiday_date || row.holidayDate;
+    if (date?.startsWith("2027-")) configured2027 = true;
+    if (date && row.enabled !== false) dates.add(date);
+  }
+  // Respect the configured calendar once published, including disabled dates.
+  if (!configured2027) for (const date of PORT_HOLIDAYS_2027) dates.add(date);
+  return dates;
+}
 
 export const SALARY_TABLE = {
   ESTIBA: {
@@ -162,12 +179,12 @@ function toYmd(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-export function isHoliday(dateString, holidaySet = VALENCIA_HOLIDAYS_2026) {
+export function isHoliday(dateString, holidaySet = DEFAULT_HOLIDAYS) {
   const date = parseLocalDate(dateString);
   return date.getDay() === 0 || holidaySet.has(dateString);
 }
 
-function isConfiguredHoliday(dateString, holidaySet = VALENCIA_HOLIDAYS_2026) {
+function isConfiguredHoliday(dateString, holidaySet = DEFAULT_HOLIDAYS) {
   const date = parseLocalDate(dateString);
   return date.getDay() !== 0 && holidaySet.has(dateString);
 }
@@ -279,7 +296,7 @@ export function getRelayHourKey(jornal, date, shift) {
   ].join("|");
 }
 
-export function getRelayHourRate(dateString, shift, holidaySet = VALENCIA_HOLIDAYS_2026) {
+export function getRelayHourRate(dateString, shift, holidaySet = DEFAULT_HOLIDAYS) {
   if (shift !== "08-14" && shift !== "14-20") return null;
   const day = parseLocalDate(dateString).getDay();
   const festive = isHoliday(dateString, holidaySet) || (day === 6 && shift === "14-20");
@@ -559,9 +576,7 @@ function getRateKey(dateString, shift, holidaySet) {
 
 export function getManualMovementPremium(dateString, shift, movements, payrollConfig = null) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateString)) || !Number.isInteger(Number(movements)) || Number(movements) < 0) return null;
-  const holidays = payrollConfig?.holidays
-    ? new Set(payrollConfig.holidays.filter((item) => item.enabled !== false).map((item) => item.holiday_date || item.holidayDate))
-    : VALENCIA_HOLIDAYS_2026;
+  const holidays = payrollHolidays(payrollConfig);
   const rateKey = getRateKey(dateString, shift, holidays);
   const suffix = {
     FESTIVO_TO_LABORABLE: "FEST-LAB",
@@ -595,7 +610,7 @@ const REMATE_RATE_LOOKUP = new Map((REMATE_SALARY_DATA.rows || []).flatMap((row)
   ])
 )));
 
-export function getRemateRate(dateString, shift, specialty, holidaySet = VALENCIA_HOLIDAYS_2026) {
+export function getRemateRate(dateString, shift, specialty, holidaySet = DEFAULT_HOLIDAYS) {
   const group = getRemateGroup(specialty);
   const rateKey = getRemateRateKey(dateString, shift, holidaySet);
   const amount = REMATE_RATE_LOOKUP.get([shift, rateKey, group].join("|"));
@@ -623,13 +638,7 @@ function findMatchingPrima(jornal, primas = []) {
 
 export function enrichJornales(jornales = [], primas = [], monthLabel = "", payrollConfig = null, relayHours = {}, remateHours = {}, manualPremiums = {}, receptionChoices = {}) {
   const { month, year } = parseMonthLabel(monthLabel);
-  const configuredHolidays = payrollConfig?.holidays
-    ?.filter((item) => item.enabled !== false)
-    .map((item) => item.holiday_date || item.holidayDate)
-    .filter(Boolean);
-  const holidaySet = payrollConfig?.holidays
-    ? new Set(configuredHolidays)
-    : VALENCIA_HOLIDAYS_2026;
+  const holidaySet = payrollHolidays(payrollConfig);
   const rateLookup = new Map((payrollConfig?.rates || []).map((item) => [
     [item.operation_type, item.worker_group, item.rate_key, item.shift_key].join("|"),
     item.amount == null ? null : Number(item.amount)

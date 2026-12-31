@@ -41,6 +41,24 @@ export function salaryAmounts(gross, profileRate, extras = []) {
   return { withholding: retained / 100, net: (grossCents - retained) / 100 };
 }
 
+export function salaryCalendar(months, currentKey, selectedKey, preferences) {
+  const available = [...months];
+  for (const key of [currentKey, selectedKey]) {
+    if (!available.some(month => month.key === key)) {
+      const [year, month] = key.split('-').map(Number);
+      available.push({ key, label: monthName(year, month), items: [], total: 0 });
+    }
+  }
+  return withExtraPay(available, selectedKey, preferences);
+}
+
+export function annualSalaryEntry(month, asOf) {
+  const extra = month?.extraPay || 0;
+  const starts = month && month.key + (month?.extraPeriod === 'second' ? '-16' : '-01');
+  const pending = starts && starts > asOf ? extra : 0;
+  return { extraPay: extra - pending, pending, extraIrpf: month?.extraIrpf, gross: money((month?.total || 0) - pending) };
+}
+
 export function withExtraPay(months, selectedMonthKey, preferences = {}) {
   const byKey = new Map(months.map(month => [month.key, month]));
   const years = new Set([selectedMonthKey, ...byKey.keys(), ...Object.keys(preferences)].map(key => key.slice(0, 4)));

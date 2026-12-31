@@ -1,3 +1,4 @@
+import { madridDateKey as today } from './upcomingAssignments.js';
 import { Story } from './Recap.jsx';
 import { useRecap, RecapMonitor } from './recapAccess.jsx';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -9,7 +10,7 @@ import RestExchangePanel from './RestExchangePanel.jsx';
 import VacationExchangePanel from './VacationExchangePanel.jsx';
 import ExchangeConversations, { conversationHash, directConversationHash } from './ExchangeConversations.jsx';
 import { hashForExchangeOffer } from './navigation.js';
-import { buildManualSalaryMonths, companyImage, salaryPeriod, withExtraPay, sharedPremiumRequest } from './manualSalary.js';
+import { buildManualSalaryMonths, companyImage, salaryPeriod, salaryCalendar, sharedPremiumRequest } from './manualSalary.js';
 import { MONITOR_DAY_RATE, UNION_LEAVE_DAY_RATE, PAID_LEAVE_DAY_RATE, TRAINING_DAY_RATE, VACATION_DAY_RATE, enrichJornales, getSpecialtyKey, formatEuro, reconcileContinuousDoubleMeals } from './payroll.js';
 import { optionsForGroup } from './manualSpecialties.js';
 import { specialties as censoSpecialties } from './censo.js';
@@ -43,7 +44,7 @@ const viewFromHash = () => {
   const route = window.location.hash.split('/')[1]?.split('?')[0];
   return route === 'novedades' || ACTIVE_PAGES.has(route) ? route : 'sueldometro';
 };
-const today = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; };
+const fortnight = date => Number(date.slice(-2)) <= 15 ? 'first' : 'second';
 const blank = () => ({ id: null, work_date: today(), shift: '08-14', specialty: optionsForGroup('II')[0], worker_group: 'II', operation_type: 'ESTIBA', company: '', vessel: '', premium: '', part: '', notes: '' });
 const readSession = () => { try { const value = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return value?.token && value?.chapa ? value : null; } catch { return null; } };
 const euroInput = (value) => Number(String(value).replace(',', '.'));
@@ -537,7 +538,25 @@ function Salary({ session, onSession }) {
   const [receptionError, setReceptionError] = useState('');
   const [config, setConfig] = useState(null);
   const [month, setMonth] = useState('');
-  const [period, setPeriod] = useState(() => new Date().getDate() <= 15 ? 'first' : 'second');
+  const [dateKey, setDateKey] = useState(today);
+  const [period, setPeriod] = useState(() => fortnight(dateKey));
+  useEffect(() => {
+    const checkDate = () => {
+      const next = today();
+      if (next === dateKey) return;
+      if (next.slice(0, 7) !== dateKey.slice(0, 7) && (!month || month === dateKey.slice(0, 7))) {
+        setMonth('');
+        setPeriod(fortnight(next));
+      }
+      setDateKey(next);
+    };
+    const timer = setInterval(checkDate, 30000);
+    document.addEventListener('visibilitychange', checkDate);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', checkDate);
+    };
+  }, [dateKey, month]);
   const [form, setForm] = useState(blank);
   const [showForm, setShowForm] = useState(false);
   const [showImport, setShowImport] = useState(false);
@@ -777,16 +796,12 @@ function Salary({ session, onSession }) {
   }
 
   const recordedMonths = useMemo(() => buildManualSalaryMonths(snapshot, manualRows, config, premiums, relayHours, remateHours, paidRows, sharedPremiums, receptionChoices), [snapshot, manualRows, config, premiums, relayHours, remateHours, paidRows, sharedPremiums, receptionChoices]);
-  const currentMonthKey = today().slice(0, 7);
+  const currentMonthKey = dateKey.slice(0, 7);
   const selectedMonthKey = month || currentMonthKey;
-  const months = useMemo(() => withExtraPay(recordedMonths, selectedMonthKey, extraPaySettings), [recordedMonths, selectedMonthKey, extraPaySettings]);
+  const months = useMemo(() => salaryCalendar(recordedMonths, currentMonthKey, selectedMonthKey, extraPaySettings),
+    [recordedMonths, currentMonthKey, selectedMonthKey, extraPaySettings]);
   const recap = useRecap(session, historyReady && !loading, load);
-  const chosen = months.find((item) => item.key === selectedMonthKey) || {
-    key: selectedMonthKey,
-    label: new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(new Date(Number(selectedMonthKey.slice(0, 4)), Number(selectedMonthKey.slice(5, 7)) - 1, 1)),
-    items: [], total: 0
-  };
-  const monthChoices = months.some((item) => item.key === chosen.key) ? months : [chosen, ...months];
+  const chosen = months.find(item => item.key === selectedMonthKey);
   const selected = salaryPeriod(chosen?.items, period, chosen.extraPay, chosen.includeExtraPay, chosen.extraPeriod);
   const selectedDetailItem = selectedDetail && (chosen.items.find((item) => item.source === selectedDetail.source
     && (item.id != null ? item.id === selectedDetail.id : item.payroll.manualPremiumKey === selectedDetail.payroll.manualPremiumKey)) || selectedDetail);
@@ -831,7 +846,9 @@ function Salary({ session, onSession }) {
         await rpc('app_cpe_set_reception_choice', { p_token: session.token, p_jornal_key: formEstimate.receptionKey, p_has_reception: formEstimate.receptionChoice });
       }
       setManualRows((rows) => [saved, ...rows.filter((row) => row.id !== saved.id)]);
-      setMonth(saved.work_date.slice(0, 7)); setShowForm(false); setForm(blank()); setNotice('Jornal guardado.');
+      setMonth(saved.work_date.slice(0, 7));
+      setPeriod(previous => previous === 'month' ? previous : fortnight(saved.work_date));
+      setShowForm(false); setForm(blank()); setNotice('Jornal guardado.');
       await load();
     } catch (reason) { setError(reason.message || 'No se pudo guardar el jornal.'); }
     finally { setBusy(false); }
@@ -905,7 +922,7 @@ function Salary({ session, onSession }) {
       const saved = await rpc('app_cpe_save_manual_paid_day', { p_token: session.token, p_id: paidForm.id,
         p_work_date: paidForm.work_date, p_concept_type: paidForm.concept_type });
       setPaidRows((rows) => [saved, ...rows.filter((row) => row.id !== saved.id)]);
-      setMonth(saved.work_date.slice(0, 7)); setPeriod(Number(saved.work_date.slice(-2)) <= 15 ? 'first' : 'second');
+      setMonth(saved.work_date.slice(0, 7)); setPeriod(fortnight(saved.work_date));
       setShowPaidForm(false); setPaidForm({ id: null, work_date: today(), concept_type: 'VA' });
       setNotice(`${saved.concept_type} guardado.`);
     } catch (reason) { setError(reason.message || 'No se pudo guardar el día.'); }
@@ -1023,7 +1040,7 @@ function Salary({ session, onSession }) {
       <div className="form-actions"><button type="button" disabled={busy} onClick={() => setShowPaidForm(false)}>Cancelar</button><button className="primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar día'}</button></div>
     </form></section></ManualEditorDialog>}
     {recap.enabled && recap.canReplay && historyReady && !loading && <button className="recap-replay" onClick={recap.replay}>✦ Volver a ver mi 2026 →</button>}
-    {loading ? <section className="manual-panel"><p>Cargando tu historial…</p></section> : <ManualSalaryDashboard onSaveExtraPay={saveExtraPay} months={months} monthChoices={monthChoices} chosen={chosen} period={period} onPeriodChange={setPeriod} onMonthChange={setMonth} onRefresh={load} irpf={irpf} onIrpfChange={setIrpf} onIrpfSave={() => saveIrpf({ preventDefault() {} })} busy={busy} onImport={() => { setShowImport(true); setShowForm(false); setShowPaidForm(false); setError(''); setNotice(''); }} onAdd={() => { setForm(blank()); setShowForm(true); setShowImport(false); setShowPaidForm(false); setError(''); setNotice(''); }} onAddPaidDay={() => { setPaidForm({ id: null, work_date: today(), concept_type: 'VA' }); setShowPaidForm(true); setShowImport(false); setShowForm(false); setError(''); setNotice(''); }} portalAction={(personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable) && <div className="personal-portal-actions">{personalLinkAvailable && !contractingEnabled && <PersonalPortalLinkForm token={session.token} section="donde-voy" label="Mi contratación" />}{(personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable) && <PersonalPortalLinkForm token={session.token} section="jornales" label="Jornales y primas" />}{(personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable) && <PersonalPortalLinkForm token={session.token} section="situacion-trabajador" label="Jornada flexible" />}{doblesLinkAvailable && <PersonalPortalLinkForm token={session.token} section="dobles" label="Solicitar dobles y HS" />}</div>}>
+    {loading ? <section className="manual-panel"><p>Cargando tu historial…</p></section> : <ManualSalaryDashboard onSaveExtraPay={saveExtraPay} months={months} asOf={dateKey} chosen={chosen} period={period} onPeriodChange={setPeriod} onMonthChange={key => { setMonth(key); setPeriod('month'); }} onRefresh={load} irpf={irpf} onIrpfChange={setIrpf} onIrpfSave={() => saveIrpf({ preventDefault() {} })} busy={busy} onImport={() => { setShowImport(true); setShowForm(false); setShowPaidForm(false); setError(''); setNotice(''); }} onAdd={() => { setForm(blank()); setShowForm(true); setShowImport(false); setShowPaidForm(false); setError(''); setNotice(''); }} onAddPaidDay={() => { setPaidForm({ id: null, work_date: today(), concept_type: 'VA' }); setShowPaidForm(true); setShowImport(false); setShowForm(false); setError(''); setNotice(''); }} portalAction={(personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable) && <div className="personal-portal-actions">{personalLinkAvailable && !contractingEnabled && <PersonalPortalLinkForm token={session.token} section="donde-voy" label="Mi contratación" />}{(personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable) && <PersonalPortalLinkForm token={session.token} section="jornales" label="Jornales y primas" />}{(personalLinkAvailable || doblesLinkAvailable || vacationLinkAvailable) && <PersonalPortalLinkForm token={session.token} section="situacion-trabajador" label="Jornada flexible" />}{doblesLinkAvailable && <PersonalPortalLinkForm token={session.token} section="dobles" label="Solicitar dobles y HS" />}</div>}>
       {selected.items.some((item) => item.payroll.receptionPending) && <p className="manual-reception-notice" role="status">Total provisional: abre los jornales señalados e indica si hay recepción y entrega.</p>}
       {!selected.items.length && chosen.extraPay != null && selected.showExtra ? null : !selected.items.length ? <div className="empty"><strong>No hay jornales en este periodo.</strong><p>Elige otra quincena o un mes del historial.</p></div> : <div className="portal-jornales-list">{selected.items.map((item, index) => <JornalCard key={`${item.source}-${item.id || item.payroll.manualPremiumKey || item.payroll.date}-${index}`} item={item} onOpen={setSelectedDetail} />)}</div>}
     </ManualSalaryDashboard>}{selectedDetailItem && <JornalDetail item={selectedDetailItem} receptionBusy={receptionBusy} receptionError={receptionError} onReceptionChange={updateReception} busy={busy} relayBusy={Boolean(savingRelayHourKey)} relayError={relayHourError} onRelayChange={toggleRelayHour} remateBusy={Boolean(savingRemateKey)} remateError={remateError?.key === selectedDetailItem.payroll.remateKey ? remateError?.message : ''} onRemateChange={updateRemateHours} onClose={() => { setSelectedDetail(null); setRelayHourError(''); setRemateError(null); setReceptionError(''); }} onEdit={edit} onRemove={remove} onPremium={editPremium} onEditPaid={editPaidDay} onRemovePaid={removePaidDay} />}{premiumEditor && <QuickPremiumModal value={premiumEditor.value} onChange={(value) => setPremiumEditor((current) => ({ ...current, value }))} onClose={() => setPremiumEditor(null)} onSave={savePremium} busy={busy} error={premiumError} />}</>}</div>
