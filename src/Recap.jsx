@@ -32,6 +32,7 @@ const row = (label, value) => (
 
 export function Story({ ranking, months, rate, close, onStart }) {
   const [s] = useState(() => recapStats(months, rate));
+  const [money, setMoney] = useState(true);
   const [page, setPage] = useState(0);
   const swipeTime = useRef(-Infinity);
   const modal = useRef(null),
@@ -44,6 +45,19 @@ export function Story({ ranking, months, rate, close, onStart }) {
   const peak = Math.max(...s.counts);
   const winners = monthNames.filter((_, i) => s.counts[i] === peak);
   const eur = formatEuro;
+  const best = s.best;
+  const peakRank = ranking?.peak;
+  const peakVerified = best && peakRank?.amount === best.total;
+  const concepts = best
+    ? [
+        ['Base', best.base],
+        ['Complemento', best.complement],
+        ['Prima', best.prima],
+        ['Relevo', best.relayHour],
+        ['Comida de doblete', best.continuousDoubleMeal],
+        ['Remate', best.remate],
+      ].filter(([, amount]) => amount > 0)
+    : [];
   const screens = [
     [
       'App-CPE · Especial 2026',
@@ -145,6 +159,56 @@ export function Story({ ranking, months, rate, close, onStart }) {
               )}
             </div>,
           ],
+          ...(best
+            ? [
+                [
+                  'Tu mejor jornal',
+                  eur(best.total),
+                  <div className="rc-box rc-best">
+                    <p>
+                      {new Date(best.date + 'T12:00:00').toLocaleDateString('es-ES', {
+                        day: 'numeric',
+                        month: 'long',
+                      })}{' '}
+                      · {best.shift} h · Bruto estimado
+                    </p>
+                    {concepts.map(([name, amount]) => (
+                      <React.Fragment key={name}>{row(name, eur(amount))}</React.Fragment>
+                    ))}
+                    <div className="rc-peak-rank">
+                      <em>Ranking por mejor jornal</em>
+                      {!ranking ? (
+                        <p>Calculando tu puesto…</p>
+                      ) : peakVerified ? (
+                        <>
+                          {row('Tu puesto', peakRank.position + 'º de ' + peakRank.participants)}
+                          {row('Máximo de 2026', eur(peakRank.maximum))}
+                          <p>
+                            Actualizado el{' '}
+                            {new Date(peakRank.updatedAt).toLocaleString('es-ES', {
+                              timeZone: 'Europe/Madrid',
+                              day: 'numeric',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                            .
+                          </p>
+                        </>
+                      ) : (
+                        <p>
+                          Tu puesto está pendiente de actualización. Vuelve a abrir el resumen en unos
+                          minutos.
+                        </p>
+                      )}
+                    </div>
+                    {(best.primaPending || best.receptionPending) && (
+                      <p>Quedan conceptos por confirmar en este turno.</p>
+                    )}
+                  </div>,
+                ],
+              ]
+            : []),
           [
             'Logros de 2026',
             'Tus logros',
@@ -179,7 +243,11 @@ export function Story({ ranking, months, rate, close, onStart }) {
               </p>
             </div>,
           ],
-          ['App-CPE', 'Comparte tu 2026', <RecapShare stats={s} ranking={ranking} />],
+          [
+            'App-CPE',
+            'Comparte tu 2026',
+            <RecapShare stats={s} ranking={ranking} money={money} setMoney={setMoney} />,
+          ],
         ]
       : []),
   ];
@@ -250,7 +318,7 @@ export function Story({ ranking, months, rate, close, onStart }) {
           className={
             'rc-slide' +
             (last && s.populated ? ' rc-final' : '') +
-            (['Sueldómetro', 'Logros de 2026'].includes(tag) ? ' rc-compact' : '')
+            (['Sueldómetro', 'Logros de 2026', 'Tu mejor jornal'].includes(tag) ? ' rc-compact' : '')
           }
           aria-live="polite"
         >

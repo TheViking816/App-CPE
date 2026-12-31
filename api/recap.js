@@ -98,7 +98,12 @@ export async function serve(
       const result = await rankForSession(token);
       if (!result || !Number.isInteger(result.count)) return send(503);
       const { count, position, participants, maximum } = result;
-      return send(200, { count, position, participants, maximum });
+      const response = { count, position, participants, maximum };
+      if (result.peak) {
+        const { amount, position, maximum, participants, updatedAt } = result.peak;
+        response.peak = { amount, position, maximum, participants, updatedAt };
+      }
+      return send(200, response);
     }
     if (action === 'monitor') {
       if (String(user.chapa) !== '72683') return send(403);

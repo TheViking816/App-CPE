@@ -90,14 +90,22 @@ export async function makeCard(s, ranking, money, harbour) {
     });
   } else text('Vacaciones: ' + s.vacations + ' días   ·   Formación: ' + s.training + ' días', 70, 1140, 40);
   if (money) {
-    box(66, 1696, 948, 152, '#041e3c');
+    if (s.best) {
+      box(66, 1650, 948, 220, '#041e3c');
+      const place =
+        ranking?.peak?.amount === s.best.total
+          ? '   ·   ' + ranking.peak.position + 'º de ' + ranking.peak.participants
+          : '';
+      text('MI MEJOR JORNAL' + place, 100, 1704, 30, light, 525);
+      text(formatEuro(s.best.total), 974, 1708, 42, mint, 330, 750, 'right');
+    } else box(66, 1718, 948, 152, '#041e3c');
     [
       [s.gross, 'BRUTO ESTIMADO'],
       [s.net, 'NETO ESTIMADO'],
     ].forEach(([amount, label], i) => {
       const x = 100 + i * 482;
-      text(label, x, 1750, 28, light, 400);
-      text(formatEuro(amount), x, 1815, 49, mint, 402);
+      text(label, x, 1770, 28, light, 400);
+      text(formatEuro(amount), x, 1835, 49, mint, 402);
     });
   } else {
     text('SUELDÓMETRO    /    2026', 540, 1825, 38, mint, 920, 700, 'center');
@@ -107,9 +115,9 @@ export async function makeCard(s, ranking, money, harbour) {
   );
 }
 
-export default function RecapShare({ stats, ranking }) {
+export default function RecapShare({ stats, ranking, money, setMoney }) {
   const root = useRef(null);
-  const [money, setMoney] = useState(false);
+
   const [card, setCard] = useState(null);
   const [message, setMessage] = useState('');
   const [retry, setRetry] = useState(0);
@@ -161,10 +169,9 @@ export default function RecapShare({ stats, ranking }) {
       ) : (
         <p>Preparando imagen…</p>
       )}
-      <label>
-        <input type="checkbox" checked={money} disabled={busy} onChange={(e) => setMoney(e.target.checked)} />{' '}
-        Incluir bruto y neto estimados
-      </label>
+      <button type="button" className="rc-toggle-money" disabled={busy} onClick={() => setMoney(!money)}>
+        {money ? 'Ocultar importes' : 'Mostrar importes'}
+      </button>
       {ready && (
         <div className="rc-actions">
           {card.native && (

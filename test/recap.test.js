@@ -124,7 +124,7 @@ test('owl requires ten 02-08 shifts regardless of other evening/night shifts', (
   assert.equal(score(10).find((b) => b[1] === '🦉')[3], '10 supers de 02 a 08 h');
 });
 
-test('ranking is session scoped and only exposes the four anonymous metrics', async () => {
+test('ranking is session scoped and only exposes anonymous metrics from both rankings', async () => {
   const response = {
     setHeader() {},
     status(code) {
@@ -135,7 +135,19 @@ test('ranking is session scoped and only exposes the four anonymous metrics', as
       return body;
     },
   };
-  const metrics = { count: 20, participants: 54, maximum: 341, position: 23 };
+  const metrics = {
+    count: 20,
+    participants: 54,
+    maximum: 341,
+    position: 23,
+    peak: {
+      amount: 400.12,
+      position: 30,
+      participants: 54,
+      maximum: 2200.32,
+      updatedAt: '2026-12-31T02:10:00Z',
+    },
+  };
   const query = (chapa, now, supportAccess = false) =>
     serve(
       {
@@ -148,7 +160,12 @@ test('ranking is session scoped and only exposes the four anonymous metrics', as
         currentUser: () => ({ chapa, supportAccess }),
         rankForSession: (token) => {
           assert.equal(token, 'session');
-          return { ...metrics, chapa: '12345', name: 'private' };
+          return {
+            ...metrics,
+            peak: { ...metrics.peak, winnerName: 'private', chapa: '12345' },
+            chapa: '12345',
+            name: 'private',
+          };
         },
       },
     );
@@ -175,4 +192,53 @@ test('failed database calculation is never presented as a rank', async () => {
     rankForSession: () => null,
   });
   assert.equal(result, 503);
+});
+
+import { peakScore } from '../src/recapPeak.js';
+import { buildManualSalaryMonths } from '../src/manualSalary.js';
+
+test('highest wage uses one complete work shift, excludes paid leave, extras and next year', () => {
+  const best = {
+    date: '2026-03-10',
+    shift: '08-14',
+    base: 200,
+    complement: 15,
+    prima: 55,
+    relayHour: 20,
+    remate: 60,
+    continuousDoubleMeal: 10,
+    total: 360,
+  };
+  const data = recapStats(
+    [
+      {
+        key: '2026-03',
+        total: 3000,
+        extraPay: 1700,
+        items: [
+          { payroll: best },
+          { payroll: { date: best.date, shift: '14-20', total: 330 } },
+          { isVacation: true, payroll: { total: 610 } },
+        ],
+      },
+      { key: '2027-01', total: 900, items: [{ payroll: { total: 900 } }] },
+    ],
+    18,
+  );
+  assert.equal(data.best, best);
+  assert.equal(data.days, 1);
+  assert.equal(recapStats([], 18).best, null);
+});
+test('batch uses payroll engine including manual premium and excludes 2027', () => {
+  const manual = ['2026-03-01', '2026-03-10', '2027-01-03'].map((work_date, i) => ({
+    id: i + 1,
+    work_date,
+    shift: '02-08',
+    specialty: 'ESTIBADOR',
+    worker_group: 'I',
+    premium: i === 2 ? 5000 : 51,
+  }));
+  const expected = recapStats(buildManualSalaryMonths({}, manual, {}), 18).best;
+  assert.equal(expected.prima, 51);
+  assert.equal(peakScore({ saved: {}, manual }, {}, {}), Math.round(expected.total * 100));
 });

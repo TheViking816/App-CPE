@@ -23,6 +23,16 @@ export function recapStats(months, rate) {
   const work = items.filter(
     (r) => !(r.isVacation || r.isTraining || r.isPaidLeave || r.isUnionLeave || r.isMonitorDay),
   );
+  const best = work.reduce((winner, { payroll }) => {
+    if (!(payroll.total > 0)) return winner;
+    if (
+      !winner ||
+      payroll.total > winner.total ||
+      (payroll.total === winner.total && payroll.date < winner.date)
+    )
+      return payroll;
+    return winner;
+  }, null);
   const counts = Array(12).fill(0);
   const days = new Map();
   let nights = 0,
@@ -59,6 +69,7 @@ export function recapStats(months, rate) {
     badges.push([true, '⚓', 'Primer embarque', 'Tu primer jornal registrado en 2026']);
   const gross = year.reduce((sum, m) => sum + m.total, 0);
   return {
+    best,
     counts,
     badges,
     gross,

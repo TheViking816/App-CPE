@@ -25,14 +25,30 @@ export function useRecap(session, ready, reload) {
     if (!open || !ready || supportAccess || !['active', 'rehearsal', 'archive'].includes(phase)) return;
     let live = true;
     setRanking(null);
-    request(token, 'ranking', phase === 'rehearsal')
+    let timer;
+    const fetchRanking = () => request(token, 'ranking', phase === 'rehearsal');
+    fetchRanking()
       .then((data) => {
-        if (live) setRanking(data);
+        if (!live) return;
+        setRanking(data);
+        // The database refreshes older peak snapshots in the background.
+        if (data.count && (!data.peak || Date.now() - Date.parse(data.peak.updatedAt) > 600000)) {
+          timer = setTimeout(
+            () =>
+              fetchRanking()
+                .then((next) => {
+                  if (live) setRanking(next);
+                })
+                .catch(() => {}),
+            8000,
+          );
+        }
       })
       .catch(() => {
         if (live) setRanking({ failed: true });
       });
     return () => {
+      clearTimeout(timer);
       live = false;
     };
   }, [phase, token, supportAccess, ready, revision, open]);

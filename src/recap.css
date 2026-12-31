@@ -390,7 +390,6 @@ button.recap-replay {
   box-shadow: 0 0 0 1px #ffffff42;
   border-radius: 10px;
 }
-.rc-share label,
 .rc-share a,
 .rc-share button {
   display: flex;
@@ -401,11 +400,26 @@ button.recap-replay {
   font-size: 14px;
   gap: 8px;
 }
-.rc-share input {
-  accent-color: #65f4d7;
-  width: 18px;
-  height: 18px;
-  margin: 0;
+.recap .rc-stage .rc-toggle-money {
+  background: transparent;
+  color: #81f5df;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.recap .rc-stage .rc-peak-rank {
+  border-top: 1px solid #407095;
+  margin-top: 8px;
+  padding-top: 12px;
+}
+.recap .rc-stage .rc-best p {
+  font-size: 13px;
+}
+.recap .rc-stage .rc-best .rc-row {
+  padding: 4px 0;
+}
+.recap .rc-stage .rc-best .rc-row b {
+  font-size: 16px;
 }
 .rc-actions {
   display: flex;
