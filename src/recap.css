@@ -367,3 +367,79 @@ button.recap-replay {
   font-size: 13px;
   border-bottom: 1px solid #d5e0e8;
 }
+.recap .rc-stage .rc-final {
+  margin-top: 0;
+  text-align: center;
+}
+.recap .rc-stage .rc-final h1 {
+  font-size: clamp(25px, 4dvh, 35px);
+  margin: 5px 0 12px;
+}
+.rc-share {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px;
+  background: #041e3cf5;
+  border-radius: 20px;
+}
+.rc-share img {
+  height: clamp(148px, calc(100dvh - 428px), 425px);
+  max-width: 100%;
+  object-fit: contain;
+  box-shadow: 0 0 0 1px #ffffff42;
+  border-radius: 10px;
+}
+.rc-share label,
+.rc-share a,
+.rc-share button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  min-height: 42px;
+  font-size: 14px;
+  gap: 8px;
+}
+.rc-share input {
+  accent-color: #65f4d7;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.rc-actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.rc-actions a,
+.recap .rc-stage .rc-actions button {
+  background: #12466e;
+  color: white;
+  font-size: 14px;
+  font-weight: bold;
+  text-decoration: none;
+  flex: 1;
+  border-radius: 12px;
+  min-height: 46px;
+}
+.recap .rc-stage .rc-actions button {
+  background: #65f4d7;
+  color: #062742;
+}
+.recap .rc-stage .rc-share small {
+  letter-spacing: 0;
+  text-transform: none;
+  color: #c6deef;
+  font-weight: 400;
+  font-size: 12px;
+}
+@media (max-height: 650px) {
+  .rc-share {
+    gap: 4px;
+    padding: 8px;
+  }
+  .recap .rc-stage .rc-final em {
+    display: none;
+  }
+}

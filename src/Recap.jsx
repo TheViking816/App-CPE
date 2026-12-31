@@ -1,3 +1,4 @@
+import RecapShare from './RecapShare.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { formatEuro } from './payroll.js';
@@ -178,13 +179,7 @@ export function Story({ ranking, months, rate, close, onStart }) {
               </p>
             </div>,
           ],
-          [
-            'App-CPE',
-            '¡Gracias por compartir tu 2026!',
-            <p>
-              Puedes volver a ver tu resumen en el Sueldómetro. Si corriges un jornal, también cambiará aquí.
-            </p>,
-          ],
+          ['App-CPE', 'Comparte tu 2026', <RecapShare stats={s} ranking={ranking} />],
         ]
       : []),
   ];
@@ -252,7 +247,11 @@ export function Story({ ranking, months, rate, close, onStart }) {
         <RecapHarbour celebrate={!page || last} />
         <div
           key={page}
-          className={'rc-slide' + (['Sueldómetro', 'Logros de 2026'].includes(tag) ? ' rc-compact' : '')}
+          className={
+            'rc-slide' +
+            (last && s.populated ? ' rc-final' : '') +
+            (['Sueldómetro', 'Logros de 2026'].includes(tag) ? ' rc-compact' : '')
+          }
           aria-live="polite"
         >
           <em>{tag}</em>
