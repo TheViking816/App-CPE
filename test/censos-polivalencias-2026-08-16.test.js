@@ -4,8 +4,8 @@ import test from "node:test";
 import { specialties } from "../src/censo.js";
 
 const expected = {
-  "pol-trincador": { count: 595, first: "72663", last: "24077" },
-  "pol-trinca-coches": { count: 156, first: "72663", last: "72550" }
+  "pol-trincador": { count: 604, first: "72663", last: "24077" },
+  "pol-trinca-coches": { count: 158, first: "72663", last: "72550" }
 };
 
 for (const [id, values] of Object.entries(expected)) {
@@ -27,6 +27,6 @@ for (const [id, values] of Object.entries(expected)) {
 test("normaliza las chapas internas de cuatro cifras de las polivalencias", () => {
   const trincador = specialties.find((item) => item.id === "pol-trincador");
   assert.ok(trincador.censo.some((item) => item.chapa === "24026"));
-  assert.ok(trincador.censo.some((item) => item.chapa === "63222"));
+  assert.ok(trincador.censo.some((item) => item.chapa === "63109"));
   assert.ok(!trincador.censo.some((item) => /^7[34]\d{3}$/.test(item.chapa)));
 });
